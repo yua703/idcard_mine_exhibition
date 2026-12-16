@@ -1,0 +1,41 @@
+/*
+- 全站 reset 與文件基底。三頁（landing / studio / viewer）都先載入這支。
+ */
+* { box-sizing: border-box; }
+
+/* [hidden] 必須贏過任何 display 設定，否則 JS 用 hidden 切換會失效。 */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 純 CSS 細方格底紋（#AAA9A6 35% 透明度），像設計軟體的工作區。 */
+body {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, rgba(170, 169, 166, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(170, 169, 166, 0.35) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+img { max-width: 100%; }
+button, input, textarea, select { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

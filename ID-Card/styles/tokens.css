@@ -1,0 +1,37 @@
+/*
+- 全站設計變數（design tokens）。
+- 視覺主軸：灰白底、純藍、純黑、銳利直角、硬陰影、等寬字標籤。
+- 舊版殘留的 --mint / --blush 等名稱已全部改成實際顏色的名字。
+ */
+:root {
+  /* 背景與表面 */
+  --bg: #ecebe6;
+  --surface: #ecebe6;
+  --surface-soft: #e2e1dc;
+  --white: #ffffff;
+
+  /* 文字 */
+  --ink: #0a0a0a;
+  --ink-soft: #303030;
+  --muted: #6e6d6a;
+
+  /* 強調色：只有一個純藍 */
+  --blue: #0000ff;
+
+  /* 線條、直角、硬陰影 */
+  --line: #aaa9a6;
+  --line-strong: #0a0a0a;
+  --border: 1.5px solid var(--ink);
+  --radius: 0px;
+  --shadow: 4px 4px 0 var(--ink);
+  --shadow-lg: 8px 8px 0 var(--ink);
+
+  /* 字型：內文用系統黑體，編號與標籤用等寬字強化數位格線感 */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro TC", "PingFang TC",
+    "Hiragino Sans CNS", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  /* 像素方塊（SVG data URI），封面、個人頁、首頁共用 */
+  --pixel-steps: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 60' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='20' height='20' fill='%23303030'/%3E%3Crect x='0' y='20' width='20' height='20' fill='%23ffffff'/%3E%3Crect x='20' y='20' width='20' height='20' fill='%230a0a0a'/%3E%3Crect x='0' y='40' width='20' height='20' fill='%23303030'/%3E%3Crect x='20' y='40' width='20' height='20' fill='%23ffffff'/%3E%3Crect x='40' y='40' width='20' height='20' fill='%230a0a0a'/%3E%3Crect x='60' y='40' width='20' height='20' fill='%23303030'/%3E%3C/svg%3E");
+  --pixel-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 80' shape-rendering='crispEdges'%3E%3Crect x='40' y='0' width='20' height='20' fill='%230000ff'/%3E%3Crect x='20' y='20' width='20' height='20' fill='%230000ff'/%3E%3Crect x='40' y='20' width='20' height='20' fill='%230a0a0a'/%3E%3Crect x='0' y='40' width='20' height='20' fill='%230a0a0a'/%3E%3Crect x='20' y='40' width='40' height='20' fill='%230000ff'/%3E%3Crect x='40' y='60' width='20' height='20' fill='%230a0a0a'/%3E%3C/svg%3E");
+}

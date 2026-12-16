@@ -1,0 +1,487 @@
+/*
+ * 製作端（手機優先）。一欄置中、最寬 520px；桌機也一樣，只是兩側留白。
+ * 順序：變數 → reset → 共用元件 → 個人頁卡片（預覽用）→ 製作端版面。
+ */
+@import "tokens.css";
+@import "base.css";
+@import "components.css";
+@import "profile-card.css";
+
+/* ============================== HEADER ============================== */
+/* 精簡頁首：黑底、ID Card. 字標放在藍色方塊上、黑色硬陰影，左下像素方塊。 */
+.top {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: max(26px, env(safe-area-inset-top)) 20px 22px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 100% 100% no-repeat;
+}
+
+.top::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 64px;
+  aspect-ratio: 4 / 3;
+  background: var(--pixel-steps) no-repeat left bottom / contain;
+}
+
+.top-logo {
+  width: min(250px, 66vw);
+  margin: 0;
+  padding: 8px 14px;
+  background: var(--blue);
+  box-shadow: 6px 6px 0 var(--ink-soft);
+  line-height: 0;
+}
+
+.top-logo img { width: 100%; height: auto; }
+
+.top-sub {
+  margin: 4px 0 0;
+  color: var(--white);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+/* ============================== TABS ============================== */
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: var(--border);
+  background: var(--surface);
+}
+
+.tab {
+  min-height: 48px;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.tab + .tab { border-left: var(--border); }
+.tab.is-active { color: var(--white); background: var(--blue); }
+
+/* ============================== LAYOUT ============================== */
+.studio {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: 4px 16px max(24px, env(safe-area-inset-bottom));
+}
+
+/* ============================== PANELS ============================== */
+.panel {
+  margin: 18px 0;
+  padding: 20px 18px;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.panel-head {
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.panel-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 26px;
+  color: var(--white);
+  background: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.panel-head p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.field-grid { display: grid; gap: 14px; }
+.field-stack { display: grid; gap: 14px; }
+
+/* ============================== ACCOUNT ============================== */
+.account-block { display: grid; gap: 12px; }
+.account-email { margin: 0; color: var(--muted); font-size: 13px; }
+.account-email strong { color: var(--ink); font-weight: 750; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.account-actions .secondary-btn { min-height: 42px; font-size: 13px; }
+
+.code-text {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1.5px dashed var(--ink);
+  color: var(--blue);
+  background: var(--white);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.code-text.is-empty { color: var(--muted); font-family: var(--font); font-weight: 500; }
+
+/* ============================== PHOTO ============================== */
+/* 照片置中放在最上面，欄位在下面。 */
+.basic-grid { display: grid; gap: 20px; }
+.photo-field { display: grid; justify-items: center; gap: 6px; }
+
+.photo-drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 152px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1.5px dashed var(--ink);
+  background: var(--surface-soft);
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.photo-drop:hover,
+.photo-drop.drag {
+  border-style: solid;
+  border-color: var(--blue);
+  background: var(--white);
+  box-shadow: 4px 4px 0 var(--blue);
+  transform: translate(-2px, -2px);
+}
+
+.photo-drop.is-busy { opacity: 0.5; pointer-events: none; }
+.photo-drop:has(img:not([hidden])) { border-style: solid; box-shadow: var(--shadow); }
+
+.photo-drop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.plus {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: var(--border);
+  color: var(--white);
+  background: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* ============================== SKILLS ============================== */
+.skills-field { margin-top: 18px; }
+
+.skills-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 7px;
+  border: 1.5px solid var(--line);
+  background: var(--white);
+  cursor: text;
+}
+
+.skills-box:focus-within { border-color: var(--blue); box-shadow: 3px 3px 0 var(--blue); }
+
+.skill-chips { display: contents; margin: 0; padding: 0; list-style: none; }
+
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 10px;
+  border: var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.skill-remove {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  color: var(--ink-soft);
+  background: transparent;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.skill-remove:hover { color: var(--white); background: var(--ink); }
+
+.skills-box input {
+  flex: 1 1 120px;
+  min-width: 100px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  font-size: 15px;
+  outline: none;
+}
+
+/* ============================== SOCIAL ============================== */
+.social-picker {
+  margin: 20px 0 0;
+  padding: 16px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.social-picker legend {
+  padding: 0 8px;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.social-picker .help { margin: 0 0 12px; }
+.social-list { display: grid; gap: 8px; }
+
+.social-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  align-items: center;
+  min-height: 40px;
+}
+
+.social-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.social-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--blue); }
+.social-row.is-on .social-toggle { color: var(--ink); }
+
+.social-account {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  background: var(--white);
+  font-size: 14px;
+  outline: none;
+}
+
+.social-account:focus { border-color: var(--blue); box-shadow: 3px 3px 0 var(--blue); }
+
+/* ============================== PREVIEW ============================== */
+.preview-pane { padding: 18px 4px 8px 0; }
+
+.preview-note {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ============================== ACTION BAR ============================== */
+.action-bar {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+  padding: 10px;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.action-note { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.5; text-align: center; }
+.action-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.action-actions .primary-btn { justify-content: space-between; }
+
+/* ============================== SHARE ============================== */
+.share-card {
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 40px);
+  padding: 24px;
+  overflow: auto;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.share-head h2 { margin: 12px 0 0; font-size: 26px; letter-spacing: -0.03em; }
+.share-card .field input { color: var(--blue); font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+
+.share-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.share-actions .primary-btn { justify-content: space-between; }
+
+.nfc-steps {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 16px 16px 16px 18px;
+  border: 1.5px solid var(--ink);
+  background: var(--white);
+  counter-reset: step;
+  list-style: none;
+}
+
+.nfc-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  counter-increment: step;
+}
+
+.nfc-steps li::before {
+  content: counter(step, decimal-leading-zero);
+  display: grid;
+  place-items: center;
+  height: 22px;
+  color: var(--white);
+  background: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.share-qr-wrap { margin-top: 16px; }
+
+.share-qr-wrap summary {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.share-qr {
+  display: grid;
+  place-items: center;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1.5px dashed var(--ink);
+  background: var(--white);
+}
+
+.share-qr svg { width: min(100%, 200px); height: auto; }
+.share-qr-wrap .secondary-btn { width: 100%; }
+
+/* ============================== GATE ============================== */
+/* 登入關卡：和編輯畫面同一欄寬，登入表單直排、按鈕全寬。 */
+.gate {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: 8px 16px 40px;
+}
+
+.gate-panel { margin-top: 22px; }
+.gate-panel .account-block { gap: 14px; }
+.gate-submit { width: 100%; justify-content: space-between; margin-top: 4px; }
+.gate-links { display: grid; gap: 4px; justify-items: start; }
+
+.gate-checking {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 26px 0 18px;
+}
+
+.gate-checking p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.password-box {
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.password-box summary { font-size: 13px; font-weight: 700; cursor: pointer; }
+.password-box .help { margin: 10px 0 12px; }
+.password-box .secondary-btn { width: 100%; margin-top: 10px; }
+.account-block > .link-btn { justify-self: start; }
+
+/* 製作端底部有操作列，toast 要浮在它上面。 */
+.toast { bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px)); }
+
+/* 本機網址警告：紅底白字，避免把 127.0.0.1 寫進 NFC。 */
+.warn {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--ink);
+  color: var(--white);
+  background: #d11a2a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+}

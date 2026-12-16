@@ -1,0 +1,175 @@
+/*
+- 全螢幕遮罩：編譯進度、AR 錯誤與 toast。
+- z-index 順序：一般 UI < 面板 (50) < 錯誤 (55) < overlay (100) < toast (200)。
+- 已移除所有 backdrop-filter 毛玻璃，避免覆蓋在 AR 鏡頭上造成掉幀。
+ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(236, 235, 230, 0.88);
+}
+
+/* 編譯卡：旋轉方塊 + 直角進度條；純 CSS，只動 transform。 */
+.compile-card {
+  width: min(100%, 390px);
+  padding: 30px 28px 24px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: 6px 6px 0 var(--ink);
+  text-align: center;
+}
+
+.compile-orbit {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--white);
+}
+
+.compile-orbit::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 2px solid transparent;
+  border-top-color: var(--mint-strong);
+  border-right-color: var(--ink);
+  border-radius: 0;
+  animation: spin 1s linear infinite;
+}
+
+.compile-orbit::after {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border-radius: 0;
+  background: var(--mint);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.compile-kicker {
+  color: var(--mint-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.compile-card h2 { margin: 10px 0 0; font-size: 20px; letter-spacing: -0.02em; }
+.compile-card p { margin: 9px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+.progress {
+  height: 10px;
+  margin-top: 24px;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--white);
+}
+
+#progressBar {
+  width: 0%;
+  height: 100%;
+  background: var(--mint);
+  transition: width 0.2s ease;
+}
+
+.compile-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 9px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* AR 錯誤：蓋在 AR 畫面上，使用高對比半透明深黑底確保相機畫面上也清楚可讀。 */
+.error-panel {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(10, 10, 10, 0.72);
+}
+
+.error-card {
+  width: min(100%, 390px);
+  padding: 28px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: 6px 6px 0 var(--ink);
+  text-align: center;
+}
+
+.error-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 15px;
+  border-radius: 0;
+  color: var(--white);
+  background: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.error-card h2 { margin: 0; font-size: 19px; }
+.error-card p { margin: 11px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; text-align: left; }
+
+.error-card button {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  color: var(--white);
+  background: var(--mint);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.error-card button:hover { background: var(--ink); }
+
+/* Toast：黑底白字＋藍硬陰影，在淺色頁面或 AR 鏡頭上都清晰；只動畫 opacity 與 transform。 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(108px, calc(env(safe-area-inset-bottom) + 92px));
+  z-index: 200;
+  width: max-content;
+  max-width: min(88vw, 520px);
+  padding: 11px 16px;
+  transform: translate(-50%, 8px);
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  color: var(--white);
+  background: var(--ink);
+  box-shadow: 4px 4px 0 var(--mint);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

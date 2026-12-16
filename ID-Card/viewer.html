@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0000ff" />
+  <link rel="icon" href="data:," />
+  <title>ID Card</title>
+  <link rel="stylesheet" href="styles/viewer.css?v=2026-12-12.2" />
+</head>
+<body>
+  <!--
+    觀看端：別人感應 NFC 吊牌（或掃 QR）後打開的個人頁。
+    網址：viewer.html?card=<8 碼代碼>；?card=demo 會顯示範例。
+    卡片內容由 js/shared/profile-card.js 畫進 #viewerCard。
+  -->
+  <main class="viewer">
+    <div id="viewerLoading" class="viewer-loading" role="status" aria-live="polite">
+      <div class="loader" aria-hidden="true"></div>
+      <p>LOADING</p>
+    </div>
+
+    <div id="viewerCard" class="viewer-card" hidden></div>
+
+    <section id="viewerError" class="viewer-error" hidden aria-live="polite">
+      <p class="tag">ERROR</p>
+      <h1>讀不到這張名片</h1>
+      <p id="viewerErrorMsg"></p>
+    </section>
+  </main>
+
+  <noscript>這個頁面需要 JavaScript 才能顯示名片內容。</noscript>
+
+  <!-- supabase-js：只呼叫公開的 get_public_card，不需要登入。 -->
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="js/viewer/main.js?v=2026-12-12.2"></script>
+</body>
+</html>

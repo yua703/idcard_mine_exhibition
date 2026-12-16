@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000417" />
+  <meta name="description" content="NOW [  ] HERE｜國立臺北科技大學 互動設計系 113 級 期末專題成果展｜2027/01/07 光華館 400" />
+  <meta property="og:title" content="NOW [  ] HERE · 互動設計系 113 級期末專題成果展" />
+  <meta property="og:description" content="2027/01/07（四）10:00–17:00｜國立臺北科技大學 光華館 400" />
+  <meta property="og:image" content="images/poster.webp" />
+  <link rel="icon" href="data:," />
+  <link rel="preload" href="fonts/bungee.woff2" as="font" type="font/woff2" crossorigin />
+  <title>NOW [ ] HERE · 互動設計系 113 級期末專題成果展</title>
+  <link rel="stylesheet" href="css/style.css?v=2026-12-12.3" />
+</head>
+<body>
+  <!--
+    展場網頁（手機優先），風格取自 NOW [  ] HERE 主視覺。
+    這個資料夾可以單獨部署（Vercel 的 Root Directory 設成 expo）。
+    內容都在 js/data.js；js/main.js 負責畫面、地圖、篩選與動畫。
+  -->
+  <header class="hero">
+    <div class="hero-top">
+      <p class="badge">NTUT · ID<span>COHORT 113 (2024 ENTRY)</span></p>
+      <div class="swatch" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+
+    <!-- 橫幅：之後換成 images/banner.webp（建議 1600×1200 或 16:9）。 -->
+    <figure class="banner">
+      <img src="images/poster.webp" alt="NOW [ ] HERE 展覽主視覺" width="859" height="1208" />
+    </figure>
+
+    <!-- 字標：打開時中間的 [ ] 會張開，象徵「從未知走向當下」。 -->
+    <h1 class="logo" aria-label="NOW [  ] HERE">
+      <span class="logo-word">NOW</span><span class="logo-gap" aria-hidden="true"></span><span class="logo-word">HERE</span>
+    </h1>
+    <p class="from"><span>From NOWHERE</span> <span>to NOW HERE.</span></p>
+
+    <div class="when">
+      <p class="date"><span class="year">20<br />27</span><span class="dow">THU.</span><span class="day">01.07</span></p>
+      <div class="when-side">
+        <p class="time">10:00-17:00</p>
+        <p class="where">GUANG HUA <strong>400</strong></p>
+      </div>
+    </div>
+    <p id="countdown" class="countdown" aria-live="polite"></p>
+  </header>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>NOW [  ] HERE</span><span class="m-blue">INTERACT</span><span class="m-yellow">POP UP</span><span class="m-pink">PLAY</span><span>2027.01.07</span>
+      <span>NOW [  ] HERE</span><span class="m-blue">INTERACT</span><span class="m-yellow">POP UP</span><span class="m-pink">PLAY</span><span>2027.01.07</span>
+    </div>
+  </div>
+
+  <nav class="nav" aria-label="頁面區塊">
+    <a href="#about">介紹</a>
+    <a href="#info">資訊</a>
+    <a href="#map">地圖</a>
+    <a href="#groups">組別</a>
+    <a href="#people">老師</a>
+  </nav>
+
+  <main class="main">
+    <section id="about" class="section reveal" aria-labelledby="aboutTitle">
+      <p class="kicker">ABOUT</p>
+      <h2 id="aboutTitle" class="h2">展覽介紹</h2>
+      <p id="tagline" class="lead"></p>
+      <div id="intro" class="intro"></div>
+
+      <div class="themes-head">
+        <h3 class="h3">三大主題</h3>
+        <p class="swipe-hint" aria-hidden="true">SWIPE →</p>
+      </div>
+      <div id="themes" class="rail themes"></div>
+    </section>
+
+    <section id="info" class="section reveal" aria-labelledby="infoTitle">
+      <p class="kicker">INFORMATION</p>
+      <h2 id="infoTitle" class="h2">活動資訊</h2>
+      <dl id="infoTiles" class="tiles"></dl>
+      <p id="infoMore" class="info-more"></p>
+
+      <h3 class="h3 h3--center">時程表</h3>
+      <div class="card card--sky">
+        <ol id="schedule" class="schedule"></ol>
+      </div>
+    </section>
+
+    <section id="map" class="section reveal" aria-labelledby="mapTitle">
+      <p class="kicker">FLOOR MAP</p>
+      <h2 id="mapTitle" class="h2">場地地圖</h2>
+      <p class="note">點地圖上的攤位，看是哪一組。</p>
+      <div id="mapFilter" class="chips" role="group" aria-label="地圖分類篩選"></div>
+      <div class="map">
+        <img src="images/map.webp" alt="光華館 400 展場平面圖，共 35 個攤位" width="1200" height="1683" />
+        <div id="mapSpots" class="map-spots"></div>
+      </div>
+      <ol id="guide" class="guide"></ol>
+    </section>
+
+    <section id="groups" class="section reveal" aria-labelledby="groupsTitle">
+      <p class="kicker">35 PROJECTS</p>
+      <h2 id="groupsTitle" class="h2">參展組別</h2>
+      <div id="groupFilter" class="chips" role="group" aria-label="組別分類篩選"></div>
+      <p class="note">作品頁將於展覽當天陸續開放 · <span id="groupCount"></span></p>
+      <ul id="groups-wall" class="wall"></ul>
+    </section>
+
+    <section id="people" class="section reveal" aria-labelledby="peopleTitle">
+      <p class="kicker">JURY &amp; ADVISORS</p>
+      <h2 id="peopleTitle" class="h2">評審與指導老師</h2>
+      <ul id="peopleList" class="rail people"></ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p id="organizer" class="foot-org"></p>
+    <p class="foot-bar">NTUT DEPARTMENT OF INTERACTION DESIGN</p>
+  </footer>
+
+  <!-- 點攤位或組號時，從底部滑出的組別資訊。 -->
+  <div id="sheet" class="sheet-overlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <p id="sheetCat" class="cat"></p>
+        <button id="sheetClose" class="text-btn" type="button">關閉</button>
+      </div>
+      <h2 id="sheetTitle" class="sheet-title"></h2>
+      <p id="sheetName" class="sheet-name"></p>
+      <div class="sheet-actions">
+        <a id="sheetLink" class="btn btn--pink" href="#" target="_blank" rel="noopener"><span>看這組的作品頁</span><span>→</span></a>
+        <p id="sheetSoon" class="soon">作品頁尚未開放，展覽當天見！</p>
+        <button id="sheetMap" class="btn" type="button"><span>在地圖上看位置</span><span>→</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=2026-12-12.3"></script>
+</body>
+</html>

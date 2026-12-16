@@ -1,0 +1,38 @@
+/*
+- 全站設計變數（design tokens）。
+- 視覺主軸：灰白底（#ECEBE6）、純藍（#0000FF）、純黑（#0A0A0A）、銳利直角與硬陰影。
+- 額外補充兩個同色調中性灰：#E2E1DC（次要表面/hover）、#6E6D6A（確保小字可讀性）。
+ */
+:root {
+  /* 背景與表面 */
+  --bg: #ecebe6;
+  --surface: #ecebe6;
+  --surface-soft: #e2e1dc;
+  --white: #ffffff;
+
+  /* 文字 */
+  --ink: #0a0a0a;
+  --ink-soft: #303030;
+  --muted: #6e6d6a;
+
+  /* 品牌與強調色（先保留原變數名以相容尚未修改的子樣式檔） */
+  --mint: #0000ff;
+  --mint-strong: #0000ff;
+  --mint-soft: #e2e1dc;
+  --blue: #0000ff;
+  --blue-soft: #e2e1dc;
+  --blush: #303030;
+  --blush-soft: #e2e1dc;
+
+  /* 邊線、警告色、直角與硬陰影 */
+  --line: #aaa9a6;
+  --line-strong: #0a0a0a;
+  --danger: #0a0a0a;
+  --radius: 0px;
+  --shadow: 4px 4px 0 #0a0a0a;
+
+  /* 字型：內文用清晰系統黑體，編號與標籤可搭配等寬字體強化數位格線感 */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro TC", "PingFang TC",
+    "Hiragino Sans CNS", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}

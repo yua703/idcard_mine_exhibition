@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "slug": "my-card",
+  "profile": {
+    "name": "",
+    "title": "",
+    "company": "",
+    "phone": "",
+    "email": "",
+    "website": ""
+  },
+  "settings": {
+    "position": "center",
+    "gapCm": 0.2,
+    "offsetXCm": 0,
+    "offsetYCm": 0,
+    "scale": 1.35,
+    "orientation": "flat",
+    "stability": "stable",
+    "occluder": false,
+    "cardWidth": 0.85,
+    "cardHeight": 0.95,
+    "cardOffsetX": 0,
+    "cardOffsetY": 0
+  },
+  "mind": "card.mind",
+  "targets": [
+    {
+      "label": "id",
+      "contentType": "image",
+      "text": "",
+      "url": "",
+      "markerAspect": 1.420249653259362,
+      "media": "media/page-1.jpg",
+      "mediaName": "S__20520971.jpg",
+      "mediaMime": "image/jpeg"
+    },
+    {
+      "label": "am",
+      "contentType": "image",
+      "text": "",
+      "url": "",
+      "markerAspect": 0.716796875,
+      "media": "media/aboutme.webp",
+      "mediaName": "插圖.jpg",
+      "mediaMime": "image/webp"
+    },
+    {
+      "label": "p",
+      "contentType": "image",
+      "text": "",
+      "url": "",
+      "markerAspect": 0.9375,
+      "media": "media/po.webp",
+      "mediaName": "po.webp",
+      "mediaMime": "image/webp"
+    },
+    {
+      "label": "save",
+      "contentType": "image",
+      "text": "",
+      "url": "",
+      "markerAspect": 1.0813093980992607,
+      "media": "media/sharecard.webp",
+      "mediaName": "sharecard.webp",
+      "mediaMime": "image/webp"
+    }
+  ]
+}

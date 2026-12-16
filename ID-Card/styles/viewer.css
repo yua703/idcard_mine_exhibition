@@ -1,0 +1,47 @@
+/*
+ * 觀看端：別人感應 NFC 吊牌後看到的個人頁。手機優先，桌機也只是置中一欄。
+ */
+@import "tokens.css";
+@import "base.css";
+@import "components.css";
+@import "profile-card.css";
+
+.viewer {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(36px, env(safe-area-inset-bottom));
+}
+
+.viewer-card { width: min(440px, calc(100% - 8px)); }
+
+.viewer-loading {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 70dvh;
+}
+
+.viewer-loading p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+
+.viewer-error {
+  width: min(440px, calc(100% - 8px));
+  margin-top: 14vh;
+  padding: 26px;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.viewer-error h1 { margin: 16px 0 8px; font-size: 24px; letter-spacing: -0.03em; }
+.viewer-error p { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.7; }

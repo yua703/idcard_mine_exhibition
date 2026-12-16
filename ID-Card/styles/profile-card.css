@@ -1,0 +1,209 @@
+/*
+- 個人頁卡片（.pcard）：觀看端與製作端預覽共用。手機優先、全部置中。
+- 由上而下：藍色色帶（頂部黑條 + 右側像素方塊）→ 置中方形大頭照 → 文字 → 直排聯絡按鈕 → 黑色頁尾。
+ */
+.pcard {
+  --pcard-band: 104px;
+  --pcard-photo: 128px;
+  position: relative;
+  width: 100%;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: pcard-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes pcard-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 藍色色帶：頂部雙層黑條，右側一組像素方塊跨在色帶下緣。 */
+.pcard-band {
+  position: relative;
+  height: var(--pcard-band);
+  border-bottom: var(--border);
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 100% 8px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 46% 18px no-repeat,
+    var(--blue);
+}
+
+.pcard-band::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -26px;
+  width: 39px;
+  aspect-ratio: 3 / 4;
+  background: var(--pixel-blue) no-repeat right top / contain;
+}
+
+/* ============================== PHOTO ============================== */
+.pcard-photo {
+  position: relative;
+  z-index: 1;
+  width: var(--pcard-photo);
+  aspect-ratio: 1;
+  margin: calc(var(--pcard-photo) * -0.5) auto 0;
+  overflow: hidden;
+  border: var(--border);
+  background: var(--white);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.pcard-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pcard-photo.is-empty {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+}
+
+.pcard-initials {
+  color: var(--white);
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* ============================== TEXT ============================== */
+.pcard-body { padding: 20px 22px 0; }
+
+.pcard-name {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.pcard-role {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pcard-org {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.pcard-bio {
+  margin: 18px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pcard-skills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pcard-skills li {
+  padding: 5px 10px;
+  border: var(--border);
+  background: var(--white);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ============================== LINKS ============================== */
+/* 直排全寬按鈕：手機上最好按，也最好讀。 */
+.pcard-links {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.pcard-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 50px;
+  padding: 0 44px;
+  border: var(--border);
+  color: var(--ink);
+  background: var(--white);
+  font-size: 15px;
+  font-weight: 750;
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.pcard-link-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pcard-link-arrow {
+  position: absolute;
+  right: 16px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.pcard-link:hover,
+.pcard-link:focus-visible {
+  color: var(--white);
+  background: var(--blue);
+}
+
+.pcard-link--web .pcard-link-label { font-family: var(--font-mono); font-size: 13px; }
+
+/* ============================== ACTIONS ============================== */
+.pcard-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.pcard-actions .primary-btn { justify-content: space-between; }
+.pcard-actions .secondary-btn { min-width: 88px; }
+
+.pcard-tip {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ============================== FOOT ============================== */
+.pcard-foot {
+  margin-top: 26px;
+  padding: 9px 0;
+  color: var(--white);
+  background: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+/* 預覽版：製作端裡打字時每次重畫，不要進場動畫。 */
+.pcard--preview { animation: none; }
