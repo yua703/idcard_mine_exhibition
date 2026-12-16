@@ -37,11 +37,11 @@ Dashboard → **Authentication**：
 
 - **Providers → Email**：開啟。
 - **URL Configuration**：
-  - **Site URL**：`https://<你的網域>/studio.html`
+  - **Site URL**：`https://nowhere-idcard.vercel.app/`
   - **Redirect URLs**：同一個網址。
 
 登入不需要密碼：使用者在製作端填 email，按下「寄出登入連結」，
-到信箱點開連結就會回到 `studio.html` 並自動登入。
+到信箱點開連結就會回到製作端首頁並自動登入。
 
 Supabase 內建寄信服務有速率限制（免費方案每小時數封）。如果信件沒來：
 

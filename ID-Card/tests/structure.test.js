@@ -32,7 +32,7 @@ test("entry pages do not contain duplicate ids", async () => {
 // 抓到「忘了把元素加進 HTML」的錯誤。
 test("dom refs used by entry scripts exist in their HTML", async () => {
   const cases = [
-    { html: "studio.html", scripts: ["js/studio/dom.js"] },
+    { html: "index.html", scripts: ["js/studio/dom.js"] },
     { html: "viewer.html", scripts: ["js/viewer/main.js"] }
   ];
   for (const { html: htmlFile, scripts } of cases) {

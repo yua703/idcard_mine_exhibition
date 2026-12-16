@@ -17,4 +17,4 @@ export const SUPABASE_KEY = "sb_publishable_xlh3Dj0Se4wcqSo5GA4dFQ_X34GUr4u";
 // 填了之後，不管在哪裡按「發布」，產生的專屬網址都會用這個開頭，
 // 例如 "https://id-card-xxx.vercel.app/" → https://id-card-xxx.vercel.app/viewer.html?card=xxxxxxxx
 // 留空就用目前打開的網址（在本機測試時會是 127.0.0.1，手機打不開）。
-export const PUBLIC_SITE_URL = "";
+export const PUBLIC_SITE_URL = "https://nowhere-idcard.vercel.app/";

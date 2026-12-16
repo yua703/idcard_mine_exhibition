@@ -11,7 +11,7 @@
 | 頁面 | 用途 |
 | --- | --- |
 | `/` | 直接轉到製作端 |
-| `/studio.html` | 製作端：先登入，再填寫、預覽、存到雲端、發布、取得網址與 QR |
+| `/`（index.html） | 製作端：先登入，再填寫、預覽、存到雲端、發布、取得網址與 QR |
 | `/viewer.html?card=<8 碼代碼>` | 個人頁：感應吊牌後看到的頁面（`?card=demo` 是範例） |
 | `/expo/` | 展場網頁 NOW [  ] HERE（獨立資料夾，可單獨部署） |
 
@@ -30,7 +30,7 @@
 
 | Vercel 專案 | Root Directory | 網址 |
 | --- | --- | --- |
-| 個人頁 | （留空，根目錄） | `xxx.vercel.app/studio.html`、`/viewer.html?card=…` |
+| 個人頁 | （留空，根目錄） | `nowhere-idcard.vercel.app/`、`/viewer.html?card=…` |
 | 展場 | `expo` | `yyy.vercel.app/`（直接就是展場首頁） |
 
 只用一個 Vercel 專案也可以，展場網址就是 `xxx.vercel.app/expo/`。
@@ -56,7 +56,7 @@
 ## 專案結構
 
 ```text
-index.html（轉址）/ studio.html / viewer.html
+index.html（製作端）/ studio.html（舊網址轉到首頁）/ viewer.html
 styles/
   tokens.css         色票、字型、陰影、像素方塊
   base.css           reset、方格底紋
@@ -98,7 +98,7 @@ python -m http.server 8767
 ```
 
 開 http://127.0.0.1:8767/ 。不要用 `file://` 直接開（ES Modules 需要伺服器）。
-本機測試登入時，記得在 Supabase 的 Redirect URLs 加上 `http://localhost:8767/studio.html`。
+本機測試登入時，記得在 Supabase 的 Redirect URLs 加上 `http://localhost:8767/`。
 
 ## 測試
 
@@ -120,5 +120,5 @@ npm test
 - 之前用「登入連結」（收信點連結）建立的帳號沒有密碼。請在登入畫面按「忘記密碼／沒設過密碼？」收信登入，
   再到「04 專屬網址與帳號」設定密碼，之後就能用密碼登入。
 - 在自己電腦測試（`127.0.0.1`）時，登入連結要能回到本機，需要在 Supabase → Authentication → URL Configuration →
-  Redirect URLs 加上本機網址，例如 `http://127.0.0.1:5500/studio.html`（VS Code Live Server）。
+  Redirect URLs 加上本機網址，例如 `http://127.0.0.1:5500/`（VS Code Live Server）。
 - 登出會清空畫面與這台裝置的暫存，同一台裝置換人登入看不到上一個人的資料。

@@ -1,6 +1,6 @@
 /**
  * 製作端 DOM 參照。缺任何一個元素就在載入時 throw，讓錯誤早點浮現。
- * tests/structure.test.js 會檢查這裡的每個 id 都存在於 studio.html。
+ * tests/structure.test.js 會檢查這裡的每個 id 都存在於 index.html（製作端）。
  */
 function byId(id) {
   const el = document.getElementById(id);

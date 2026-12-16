@@ -12,7 +12,7 @@ import { studioDom as dom } from "./dom.js";
 import { processPhoto } from "./photo.js";
 import { startLoading } from "../shared/loading.js";
 
-// 純文字欄位：key 對應 state.profile，值對應 studio.html 的 id。
+// 純文字欄位：key 對應 state.profile，值對應 index.html（製作端）的 id。
 const TEXT_FIELDS = {
   name: "profileName",
   title: "profileTitle",

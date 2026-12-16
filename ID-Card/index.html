@@ -2,13 +2,222 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- 首頁直接進製作端；別人看的個人頁網址是 viewer.html?card=<代碼>，寫在 NFC 吊牌裡。 -->
-  <meta http-equiv="refresh" content="0; url=studio.html" />
-  <link rel="canonical" href="studio.html" />
-  <title>ID Card</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <link rel="icon" href="data:," />
+  <title>ID Card · 製作個人頁</title>
+  <link rel="stylesheet" href="styles/studio.css?v=2026-12-16.1" />
 </head>
 <body>
-  <p><a href="studio.html">前往製作個人頁</a></p>
+  <!--
+    製作端（手機優先）：一打開就是編輯畫面。
+    上方「編輯／預覽」切換；先登入（#gate）→ 01 照片與基本資料 → 02 自我介紹與擅長 → 03 聯絡方式 → 04 專屬網址與帳號。
+    預覽與觀看端共用 js/shared/profile-card.js，看到的就是發布後的樣子。
+  -->
+  <header class="top">
+    <h1 class="top-logo"><img src="images/IDword.webp" alt="ID Card" /></h1>
+    <p class="top-sub">做一張 NFC 個人頁</p>
+  </header>
+
+  <!--
+    登入關卡：一進來先登入（或註冊），確認登入成功後才顯示編輯畫面。
+    由 js/studio/cloud-ui.js 依登入狀態切換 #gate 與 #app。
+  -->
+  <section id="gate" class="gate" aria-labelledby="gateTitle">
+    <div class="panel gate-panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="gateTitle"><span class="panel-num">00</span>登入</h2>
+          <p>登入後才能製作與發布個人頁；內容存在雲端，換手機也能接著改。</p>
+        </div>
+      </div>
+      <div id="gateChecking" class="gate-checking" role="status" aria-live="polite">
+        <div class="loader" aria-hidden="true"></div>
+        <p id="gateStep">確認登入狀態…</p>
+      </div>
+      <div id="gateForm" class="account-block" hidden>
+        <label class="field">
+          <span>EMAIL</span>
+          <input id="signInEmail" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span>密碼（至少 8 碼）</span>
+          <input id="signInPassword" type="password" autocomplete="current-password" minlength="8" maxlength="72" placeholder="••••••••" />
+        </label>
+        <button id="signInBtn" class="primary-btn gate-submit" type="button"><span>登入</span><span class="arrow">→</span></button>
+        <div class="account-actions gate-links">
+          <button id="signUpBtn" class="link-btn" type="button">還沒有帳號？用這組 email 和密碼註冊</button>
+          <button id="magicLinkBtn" class="link-btn" type="button">忘記密碼／沒設過密碼？寄登入連結到信箱</button>
+        </div>
+        <p id="signInStatus" class="help" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+  <div class="tabs" role="tablist" aria-label="編輯或預覽">
+    <button id="tabEdit" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="editPane">編輯</button>
+    <button id="tabPreview" class="tab" type="button" role="tab" aria-selected="false" aria-controls="previewPane">預覽</button>
+  </div>
+
+  <main class="studio">
+    <div id="editPane" class="edit-pane" role="tabpanel" aria-labelledby="tabEdit">
+      <!-- 01：照片與基本資料。 -->
+      <section class="panel" aria-labelledby="basicTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="basicTitle"><span class="panel-num">01</span>照片與基本資料</h2>
+            <p>照片會自動裁成正方形。空白的欄位不會出現在個人頁上。</p>
+          </div>
+        </div>
+        <div class="basic-grid">
+          <div class="photo-field">
+            <label id="photoDrop" class="photo-drop" for="photoInput">
+              <input id="photoInput" type="file" accept="image/*" hidden />
+              <img id="photoPreview" alt="" hidden />
+              <span id="photoEmpty" class="photo-empty">
+                <span class="plus">+</span>
+                <span>上傳照片</span>
+              </span>
+            </label>
+            <button id="photoRemove" class="link-btn" type="button" hidden>移除照片</button>
+          </div>
+          <div class="field-stack">
+            <label class="field"><span>姓名</span><input id="profileName" maxlength="40" autocomplete="name" placeholder="林一" /></label>
+            <label class="field"><span>身分／職稱</span><input id="profileTitle" maxlength="60" autocomplete="organization-title" placeholder="互動設計 / 視覺" /></label>
+            <label class="field"><span>學校／團隊／單位</span><input id="profileCompany" maxlength="60" autocomplete="organization" placeholder="○○大學 · 畢業展 2026" /></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02：自我介紹與擅長。 -->
+      <section class="panel" aria-labelledby="aboutTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="aboutTitle"><span class="panel-num">02</span>自我介紹與擅長</h2>
+            <p>用幾句話讓對方認識你；擅長項目會變成一排標籤。</p>
+          </div>
+        </div>
+        <label class="field">
+          <span>自我介紹 <output id="bioCount" class="count">0 / 300</output></span>
+          <textarea id="profileBio" maxlength="300" rows="5" placeholder="我是誰、在做什麼、想認識什麼樣的人。"></textarea>
+        </label>
+        <div class="field skills-field">
+          <label for="skillInput">擅長（最多 8 項，按 Enter 新增）</label>
+          <div class="skills-box">
+            <ul id="skillList" class="skill-chips"></ul>
+            <input id="skillInput" maxlength="16" placeholder="例如：插畫" autocomplete="off" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 03：聯絡方式。 -->
+      <section class="panel" aria-labelledby="contactTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="contactTitle"><span class="panel-num">03</span>聯絡方式</h2>
+            <p>對方可以直接點按鈕聯絡你，或一鍵把你存進通訊錄。</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <label class="field"><span>電話</span><input id="profilePhone" type="tel" maxlength="30" autocomplete="tel" /></label>
+          <label class="field"><span>EMAIL</span><input id="profileEmail" type="email" maxlength="120" autocomplete="email" /></label>
+          <label class="field field-wide"><span>個人網站</span><input id="profileWebsite" type="url" maxlength="200" placeholder="https://" autocomplete="url" /></label>
+        </div>
+        <fieldset class="social-picker">
+          <legend>社群</legend>
+          <p class="help">勾選要放上去的平台，填帳號或貼完整網址都可以。</p>
+          <div id="socialList" class="social-list"></div>
+        </fieldset>
+      </section>
+
+      <!-- 04：發布與帳號。登入後才看得到這整個編輯畫面，所以這裡只放專屬網址、改密碼與登出。 -->
+      <section id="accountPanel" class="panel" aria-labelledby="accountTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="accountTitle"><span class="panel-num">04</span>專屬網址與帳號</h2>
+            <p>按下方「發布」後會得到固定不變的專屬網址，寫進 NFC 吊牌就完成。之後改內容再發布一次，網址不會變。</p>
+          </div>
+        </div>
+        <div class="account-block">
+          <p class="account-email">已登入：<strong id="accountEmail"></strong></p>
+          <div class="field">
+            <span>你的專屬網址</span>
+            <p id="accountUrl" class="code-text">尚未發布</p>
+          </div>
+          <p id="accountLocalWarn" class="warn" role="alert" hidden>這是本機測試網址，只有這台電腦打得開，手機和 NFC 都打不開。請不要寫進吊牌：到正式網站再按一次發布，或在 js/config.public.js 填上 PUBLIC_SITE_URL。</p>
+          <div class="account-actions">
+            <button id="accountCopy" class="secondary-btn" type="button" disabled>複製網址</button>
+            <a id="accountOpen" class="secondary-btn" href="#" target="_blank" rel="noopener" hidden>打開頁面</a>
+          </div>
+          <details class="password-box">
+            <summary>設定／更改密碼</summary>
+            <p class="help">用登入連結建立的帳號沒有密碼；在這裡設定後，下次就能直接用密碼登入。</p>
+            <label class="field">
+              <span>新密碼（至少 8 碼）</span>
+              <input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" />
+            </label>
+            <button id="setPasswordBtn" class="secondary-btn" type="button">儲存密碼</button>
+          </details>
+          <button id="signOutBtn" class="link-btn" type="button">登出</button>
+        </div>
+      </section>
+</div>
+
+    <div id="previewPane" class="preview-pane" role="tabpanel" aria-labelledby="tabPreview" hidden>
+      <p class="preview-note">別人感應吊牌後，看到的就是這個畫面。</p>
+      <div id="previewCard"></div>
+    </div>
+
+    <div class="action-bar">
+      <p id="saveState" class="action-note">內容會自動存在這台裝置。</p>
+      <div class="action-actions">
+        <button id="saveBtn" class="secondary-btn" type="button">存到雲端</button>
+        <button id="publishBtn" class="primary-btn" type="button"><span>發布</span><span class="arrow">→</span></button>
+      </div>
+    </div>
+
+  </main>
+  </div>
+
+  <!-- 發布完成：專屬網址、QR 與寫入 NFC 的步驟。由 js/studio/share.js 控制。 -->
+  <div id="shareOverlay" class="overlay" hidden>
+    <div class="share-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="share-head">
+        <div>
+          <p class="tag">PUBLISHED</p>
+          <h2 id="shareTitle">發布完成</h2>
+        </div>
+        <button id="shareClose" class="link-btn" type="button">關閉</button>
+      </div>
+      <label class="field">
+        <span>專屬網址（寫進 NFC 的就是這個）</span>
+        <input id="shareUrl" type="url" readonly />
+      </label>
+      <p id="shareLocalWarn" class="warn" role="alert" hidden>這是本機測試網址，只有這台電腦打得開，手機和 NFC 都打不開。請不要寫進吊牌：到正式網站再按一次發布，或在 js/config.public.js 填上 PUBLIC_SITE_URL。</p>
+      <div class="share-actions">
+        <button id="shareCopy" class="primary-btn" type="button"><span>複製網址</span><span class="arrow">→</span></button>
+        <a id="shareOpen" class="secondary-btn" href="#" target="_blank" rel="noopener">打開頁面</a>
+      </div>
+      <ol class="nfc-steps">
+        <li><span>手機安裝 <strong>NFC Tools</strong>（iOS／Android 都有）。</span></li>
+        <li><span>選「寫入」→「新增記錄」→「網址／URL」，貼上上面的網址。</span></li>
+        <li><span>按「寫入」，把手機背面靠近吊牌，聽到提示音就完成。</span></li>
+      </ol>
+      <p class="help">之後修改內容再按一次「發布」就好，網址不會變，吊牌不用重寫。</p>
+      <details class="share-qr-wrap">
+        <summary>沒有 NFC？改用 QR code</summary>
+        <div id="shareQr" class="share-qr" aria-label="個人頁 QR code"></div>
+        <button id="shareQrDownload" class="secondary-btn" type="button">下載 QR（SVG）</button>
+      </details>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="vendor/qrcode.min.js"></script>
+  <!-- supabase-js：登入、雲端存檔與發布；沒載入時仍可填寫與預覽。 -->
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="js/studio/main.js?v=2026-12-16.1"></script>
 </body>
 </html>
