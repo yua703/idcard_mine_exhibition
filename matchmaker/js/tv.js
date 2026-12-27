@@ -2,7 +2,7 @@
  * 電視端：媒婆舞台。整個體驗的流程都由這裡決定，手機只送出動作。
  *
  * 隱藏按鍵（給工作人員）：
- *   空白鍵（或 Enter）：播剪紅線動畫，同時關上布幕、回到 QR code，換下一位觀眾
+ *   空白鍵（或 Enter）：播全螢幕剪紅線動畫，然後回到 QR code，換下一位觀眾
  *   D：顯示／隱藏除錯資訊　F：全螢幕
  */
 import { PARTS, FRAGMENT, CARD, TAG_COLOR, TRAIT_WORD, TRAIT_READ, CAND_INTRO, num } from "./data.js";
@@ -26,9 +26,9 @@ let tok = 0;
 let link = null;
 let lastAct = 0;
 const anim = { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 };
-// 版面：split＝左邊佔的比例；curtain＝布幕打開的程度（0 關、1 開）。
+// 版面：split＝左邊佔的比例；curtain＝全螢幕布幕打開的程度（0 關、1 開）。
 const IDLE_SPLIT = 0.34, PLAY_SPLIT = 0.62;
-const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 0, curtainTo: 0 };
+const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1, speed: 1 / 50 };
 
 function fresh() {
   return {
@@ -131,7 +131,9 @@ function reset() {
   link?.close();
   S = fresh();
   Object.assign(anim, { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 });
-  Object.assign(lay, { splitTo: IDLE_SPLIT, curtainTo: 0 });
+  Object.assign(lay, { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1 });
+  anim.cutScene = 0;
+  document.body.classList.remove("cutscene");
   link = openLink(S.room, "tv", onMessage, (st) => ($("netState").textContent = st));
   drawQR();
   speech.text = "";
@@ -140,7 +142,7 @@ function reset() {
   push();
 }
 
-/** 空白鍵：剪紅線動畫＋關布幕＋回到 QR code。 */
+/** 空白鍵：全螢幕剪紅線動畫，然後回到 QR code。 */
 let closing = false;
 async function closeAndReset() {
   if (closing || S.phase === "idle") return;
@@ -149,17 +151,9 @@ async function closeAndReset() {
   const t = tok;
   try {
     set({ phase: "bye", busy: true });
-    anim.cut = performance.now();
-    addHearts(PLAY_X + 34, 120, 26, "#ff4d6d");
-    speech.text = "緣分，就交給你了。";
-    speech.shown = speech.text.length;
-    speech.talking = false;
-    renderSpeech();
-    await sleep(1800, t);
-    lay.curtainTo = 0;
-    await sleep(1100, t);
-    lay.splitTo = IDLE_SPLIT;
-    await sleep(900, t);
+    anim.cutScene = performance.now();
+    document.body.classList.add("cutscene");
+    await sleep(3500, t);
   } catch {}
   closing = false;
   reset();
@@ -197,10 +191,13 @@ function onMessage(msg) {
 async function intro(t) {
   lastAct = Date.now();
   set({ phase: "opening", ready: false, busy: true });
-  lay.splitTo = PLAY_SPLIT;
-  await sleep(1000);
-  lay.curtainTo = 1;
-  await sleep(1500);
+  // 全螢幕布幕：先關上，換好版面，再拉開
+  Object.assign(lay, { curtainTo: 0, speed: 1 / 45 });
+  await sleep(1200);
+  Object.assign(lay, { split: PLAY_SPLIT, splitTo: PLAY_SPLIT });
+  await sleep(500);
+  Object.assign(lay, { curtainTo: 1, speed: 1 / 85 });
+  await sleep(1900);
   set({ phase: "intro" });
   await say("嗯……面相不錯嘛。", 900);
   await say("但長這麼好看，該不會整過形、在隱瞞什麼吧？", 1000);
@@ -459,7 +456,7 @@ function renderUI() {
 // 互動時：左邊 0～PLAY_X 是舞台，右邊 PLAY_X～W 是媒婆的攤位。
 const PLAY_X = Math.round(art.W * PLAY_SPLIT); // 159
 const MID = Math.round(PLAY_X / 2); // 左邊的中心 80
-const FACE_AT = { x: MID - 24, y: 34 };
+const FACE_AT = art.MIRROR.face;
 const BLOCK_X = [MID - 34, MID + 34];
 const CARD_X = [MID - 66, MID - 20, MID + 26];
 const FRAME_X = [3, 55, 107];
@@ -481,31 +478,23 @@ function regionCenter(part) {
   return { x: FACE_AT.x + r.x + r.w / 2, y: FACE_AT.y + r.y + r.h / 2 };
 }
 
-/** 紅線：從水晶球座往左下，穿過分界線，從畫面下緣出去（接到電視外的真紅線）。 */
-function drawString(t, now, bx) {
-  const x0 = bx - 14, y0 = art.BOOTH.ballY + 22, x1 = bx - 44, y1 = art.H;
-  const cutT = anim.cut ? (now - anim.cut) / 1000 : -1;
-  const N = 16;
-  for (let i = 0; i < N; i += 1) {
-    const u0 = i / N, u1 = (i + 1) / N;
-    const pt = (u) => [x0 + (x1 - x0) * u - Math.sin(u * Math.PI) * 10, y0 + (y1 - y0) * u + Math.sin(t * 2 + u * 6) * Math.sin(u * Math.PI) * 1.5];
-    let [ax, ay] = pt(u0), [bx2, by] = pt(u1);
-    if (cutT >= 0) {
-      if (i === 7 || i === 8) continue; // 中間斷開
-      const side = i < 8 ? -1 : 1;
-      const k = Math.min(cutT, 1.6);
-      const w = side < 0 ? (8 - i) / 8 : (i - 8) / 8;
-      const drop = k * k * 22 * w;
-      ax += side * k * 3 * w; bx2 += side * k * 3 * w;
-      ay += drop; by += drop;
-      if (cutT > 1.6) continue;
+/** 紅線：一端在水晶球座。拼面相時另一端綁在鏡中人的右手；其他時候從畫面下緣出去（接到電視外的真紅線）。 */
+function drawString(t, bx, toMirror) {
+  const x0 = bx - 14, y0 = art.BOOTH.ballY + 22;
+  const end = toMirror ? { x: art.MIRROR.wrist.x + 3, y: art.MIRROR.wrist.y + 1 } : { x: PLAY_X + 4, y: art.H };
+  const ctrl = toMirror ? { x: (x0 + end.x) / 2, y: Math.max(y0, end.y) + 14 } : { x: x0 - 20, y: y0 + 30 };
+  let prev = null;
+  for (let i = 0; i <= 20; i += 1) {
+    const u = i / 20;
+    const sway = Math.sin(t * 2 + u * 6) * Math.sin(u * Math.PI);
+    const x = (1 - u) ** 2 * x0 + 2 * (1 - u) * u * ctrl.x + u * u * end.x;
+    const y = (1 - u) ** 2 * y0 + 2 * (1 - u) * u * ctrl.y + u * u * end.y + sway;
+    if (prev) {
+      pen.line(prev[0], prev[1] + 1, x, y + 1, "#2a0a10");
+      pen.line(prev[0], prev[1], x, y, "#ff3b54");
     }
-    pen.line(ax - 1, ay, bx2 - 1, by, "#2a0a10");
-    pen.line(ax + 2, ay, bx2 + 2, by, "#2a0a10");
-    pen.line(ax, ay, bx2, by, "#ff5a6a");
-    pen.line(ax + 1, ay, bx2 + 1, by, "#e8293f");
+    prev = [x, y];
   }
-  if (cutT >= 0 && cutT < 0.5) art.sparkle(pen, x0 + (x1 - x0) / 2 - 10, y0 + (y1 - y0) / 2, "#ffffff", 3);
 }
 
 function frame(now) {
@@ -513,27 +502,38 @@ function frame(now) {
   // 版面動畫
   lay.split += (lay.splitTo - lay.split) * 0.07;
   if (Math.abs(lay.splitTo - lay.split) < 0.001) lay.split = lay.splitTo;
-  lay.curtain += Math.sign(lay.curtainTo - lay.curtain) * Math.min(Math.abs(lay.curtainTo - lay.curtain), 1 / 70);
+  lay.curtain += Math.sign(lay.curtainTo - lay.curtain) * Math.min(Math.abs(lay.curtainTo - lay.curtain), lay.speed);
   const LX = Math.round(art.W * lay.split);
   document.body.classList.toggle("settled", lay.split === PLAY_SPLIT && lay.curtain === 1);
 
+  // 全螢幕剪紅線
+  if (anim.cutScene) {
+    art.drawCutScene(pen, (now - anim.cutScene) / 1000, t);
+    requestAnimationFrame(frame);
+    return;
+  }
+
   const ph = S.phase;
+  const playing = lay.split === PLAY_SPLIT;
   art.drawBackdrop(pen, 0, LX, t);
-  const opened = ph !== "idle" || lay.curtain > 0 || lay.split > IDLE_SPLIT + 0.01;
-  if (!opened) art.drawEmpty(pen, LX, art.W - LX);
+  if (!playing) art.drawEmpty(pen, LX, art.W - LX);
   else {
     const glow = ["read", "shuffle", "throwing"].includes(ph) ? 1 : 0.55;
     art.drawBooth(pen, LX, art.W - LX, t, { glow: glow + 0.25 * Math.sin(t * 3), spell: speech.talking || ph === "throwing" ? 1 : 0 });
-    art.drawCurtain(pen, LX, art.W - LX, lay.curtain, t);
-    if (lay.curtain > 0.6 || anim.cut) drawString(t, now, LX + (art.W - LX) / 2);
   }
   pen.rect(LX, 0, 1, art.H, art.PAL.goldD);
 
-  if (["intro", "face", "seal", "read"].includes(ph)) {
+  const mirrorPhase = ["opening", "intro", "face", "seal", "read"].includes(ph) && playing;
+  if (playing && !mirrorPhase) drawString(t, LX + (art.W - LX) / 2, false);
+  if (mirrorPhase) {
+    art.drawMirror(pen, t);
     const hint = ph === "face" && S.part < PARTS.length ? PARTS.at(S.part).id : null;
     const top = topTags(faceList()).at(0);
     const glowIds = ph === "read" ? faceList().filter((id) => FRAGMENT[id].tag === top) : [];
     drawFaceAt(face, S.face, FACE_AT.x, FACE_AT.y, t, { hintPart: hint, glow: glowIds });
+    art.drawFaceLeading(pen, FACE_AT.x, FACE_AT.y);
+    art.drawMirrorHand(pen, t);
+    drawString(t, LX + (art.W - LX) / 2, true);
     if (anim.fly) {
       const u = Math.min(1, (now - anim.fly.t0) / 700);
       const e = 1 - (1 - u) ** 3;
@@ -604,6 +604,9 @@ function frame(now) {
   const front = ["pick", "confirm"].includes(ph) && S.cardIdx >= 0 && anim.flip && now - anim.flip.t0 > 500;
   if ($("cardFront").hidden === front) $("cardFront").hidden = !front;
 
+  // 全螢幕布幕（掃碼後先關再開）
+  art.drawCurtain(pen, 0, art.W, lay.curtain, t);
+
   // 愛心粒子
   anim.hearts = anim.hearts.filter((h) => h.life > 0);
   for (const h of anim.hearts) {
@@ -646,6 +649,12 @@ function fit() {
   wrap.style.width = Math.floor(art.W * s) + "px";
   wrap.style.height = Math.floor(art.H * s) + "px";
   document.documentElement.style.setProperty("--u", s + "px");
+  document.documentElement.style.setProperty("--ww", Math.floor(art.W * s) + "px");
+  // 視窗不是 16:9 時兩邊會有黑邊：QR 卡放在「看得到的左半邊」正中間
+  const off = (innerWidth - art.W * s) / 2 / s;
+  const box = $("idle");
+  const w = 73, left = (Math.round(art.W * IDLE_SPLIT) - off - w) / 2;
+  box.style.left = `calc(var(--u) * ${left})`;
 }
 addEventListener("resize", fit);
 fit();

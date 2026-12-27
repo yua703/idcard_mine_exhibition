@@ -316,15 +316,6 @@ export function drawBooth(p, ox, w, t, { glow = 0.5, spell = 0 } = {}) {
   p.g.globalAlpha = 0.25 + glow * 0.2;
   p.disc(cx, ballY - 8, 34, "#3a1818");
   p.g.globalAlpha = 1;
-  // 上方垂下的紅髮（媒婆低著頭，看不到臉）
-  for (let k = 0; k < 5; k += 1) {
-    const hx = cx - 14 + k * 7;
-    for (let y = 0; y < 14 + (k % 2) * 6; y += 1) {
-      const x = hx + Math.round(Math.sin(y * 0.35 + t * 1.2 + k) * 2);
-      p.px(x, y, k % 2 ? PAL.hair : PAL.hairL);
-      p.px(x + 1, y, PAL.hair);
-    }
-  }
   // 紅桌巾
   p.rect(ox, tableY, w, H - tableY, PAL.red);
   for (let x = ox; x < ox + w; x += 6) {
@@ -450,3 +441,216 @@ export function drawPhotoFrame(p, x, y, w, h, lit) {
 }
 
 export { heart, sparkle };
+
+// ───────── 彩繪玻璃鏡子 ─────────
+// 左邊拼面相時的鏡子：拱形窗框，裡面是一片片的玻璃，鏡中人的右手綁著紅線。
+export const MIRROR = { cx: 80, top: 4, bottom: 140, half: 54, face: { x: 56, y: 24 }, wrist: { x: 121, y: 104 } };
+
+function inArch(x, y) {
+  const { cx, top, bottom, half } = MIRROR;
+  if (y > bottom || x < cx - half || x > cx + half) return false;
+  const ay = top + half; // 拱頂圓心
+  if (y >= ay) return true;
+  return (x - cx) ** 2 + (y - ay) ** 2 <= half * half;
+}
+
+// 鏡中人的身體（肩膀、長袍、往右下伸的右手臂）
+function inBody(x, y) {
+  const { cx } = MIRROR;
+  if (y >= 80) {
+    const w = 18 + (y - 80) * 0.75;
+    if (Math.abs(x - cx) <= w) return true;
+  }
+  // 右手臂：從右肩往右下
+  const ax = cx + 20, ay = 84, bx = MIRROR.wrist.x - 2, by = MIRROR.wrist.y - 2;
+  const u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+  return Math.hypot(x - (ax + (bx - ax) * u), y - (ay + (by - ay) * u)) < 6;
+}
+
+let mirrorCache = null;
+/** 用 Voronoi 切出一片片玻璃，只算一次。 */
+function mirrorLayer() {
+  if (mirrorCache) return mirrorCache;
+  const c = canvas(W, H);
+  const p = new Pen(c.getContext("2d"));
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pts = Array.from({ length: 34 }, () => ({ x: MIRROR.cx - 54 + rnd() * 108, y: MIRROR.top + rnd() * 136, k: Math.floor(rnd() * 5) }));
+  const bodyPts = Array.from({ length: 12 }, () => ({ x: MIRROR.cx - 50 + rnd() * 100, y: 78 + rnd() * 62, k: Math.floor(rnd() * 4) }));
+  const glass = ["#2e2a6a", "#3b2f86", "#4a3aa0", "#5a48b8", "#6c5ac8"];
+  const robe = ["#5e1a26", "#7a2030", "#932838", "#4a1420"];
+  const near = (list, x, y) => {
+    let a = Infinity, b = Infinity, best = null;
+    for (const q of list) {
+      const d = Math.hypot(q.x - x, (q.y - y) * 0.8);
+      if (d < a) { b = a; a = d; best = q; } else if (d < b) b = d;
+    }
+    return { best, edge: b - a < 1.1 };
+  };
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      if (!inArch(x, y)) continue;
+      const body = inBody(x, y);
+      const { best, edge } = near(body ? bodyPts : pts, x, y);
+      let col = body ? robe.at(best.k) : glass.at(best.k);
+      // 頭後面的光環（像窗上的月亮）
+      const hd = Math.hypot(x - MIRROR.cx, y - 52);
+      if (!body && hd < 36 && hd > 31) col = "#c58ae0";
+      else if (!body && hd <= 31) col = ["#7a64d0", "#8a72dc", "#6a58c8"].at(best.k % 3);
+      if (!body && y < 60 && x > MIRROR.cx + 8 && x < MIRROR.cx + 30) col = "#8f6ad8"; // 一道斜光
+      p.px(x, y, edge ? "#120e24" : col);
+    }
+  }
+  // 鏡子輪廓與青色窗框
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      if (inArch(x, y)) continue;
+      let d = 9;
+      for (let k = 1; k <= 4 && d === 9; k += 1) {
+        if (inArch(x + k, y) || inArch(x - k, y) || inArch(x, y + k) || inArch(x, y - k)) d = k;
+      }
+      if (d <= 4) p.px(x, y, d === 1 ? "#120e24" : d <= 3 ? (d === 2 ? "#3fb6c9" : "#2a7d95") : "#120e24");
+    }
+  }
+  mirrorCache = c;
+  return c;
+}
+
+export function drawMirror(p, t) {
+  p.g.drawImage(mirrorLayer(), 0, 0);
+  // 玻璃的反光閃一下
+  const sx = Math.round(((t * 18) % 160) - 30);
+  p.g.globalAlpha = 0.12;
+  for (let y = 0; y < 140; y += 1) if (inArch(sx + y * 0.4, y)) p.px(sx + y * 0.4, y, "#ffffff");
+  p.g.globalAlpha = 1;
+}
+
+/** 鏡中人的右手和綁在手腕上的紅線結。 */
+export function drawMirrorHand(p, t) {
+  const { x, y } = MIRROR.wrist;
+  p.disc(x + 2, y + 4, 4, "#120e24");
+  p.disc(x + 2, y + 4, 3, SKIN);
+  p.px(x + 4, y + 7, SKIN_D);
+  p.rect(x - 2, y - 1, 6, 3, "#e8293f");
+  p.px(x + 4, y, "#ff5a6a");
+  p.px(x - 2, y + 2, "#9e1a2b");
+}
+
+/** 疊在臉上的玻璃接縫，讓臉也像鑲在彩繪玻璃裡。 */
+export function drawFaceLeading(p, ox, oy) {
+  p.g.globalAlpha = 0.22;
+  p.line(ox + 6, oy + 20, ox + 22, oy + 36, "#120e24");
+  p.line(ox + 22, oy + 36, ox + 42, oy + 28, "#120e24");
+  p.line(ox + 22, oy + 36, ox + 18, oy + 54, "#120e24");
+  p.line(ox + 30, oy + 12, ox + 34, oy + 30, "#120e24");
+  p.g.globalAlpha = 1;
+}
+
+// ───────── 剪紅線（全螢幕特寫） ─────────
+const ROPE_Y = 70, ROPE_R = 9;
+
+function rope(p, x0, x1, phase) {
+  for (let x = Math.round(x0); x <= Math.round(x1); x += 1) {
+    for (let dy = -ROPE_R; dy <= ROPE_R; dy += 1) {
+      const y = ROPE_Y + dy + Math.round(Math.sin(x * 0.05 + phase) * 1.5);
+      const edge = Math.abs(dy) === ROPE_R;
+      const twist = (((x * 1.0 + dy * 1.3 + phase * 6) % 9) + 9) % 9;
+      let c = twist < 1.2 ? "#5a0b18" : twist < 4 ? "#e8293f" : "#c81e34";
+      if (dy < -ROPE_R + 3 && twist >= 1.2) c = "#ff5a6a";
+      if (dy > ROPE_R - 3 && twist >= 1.2) c = "#9e1a2b";
+      p.px(x, y, edge ? "#2a0710" : c);
+    }
+  }
+}
+
+/** 斷口：散開的纖維，末端像伸出去的手。dir：-1 往左的那段、1 往右的那段。 */
+function frayed(p, x, dir, reach, t) {
+  for (let k = 0; k < 5; k += 1) {
+    const oy = (k - 2) * 4;
+    const len = 8 + reach * (10 + (k % 3) * 5);
+    const wav = Math.sin(t * 5 + k * 1.7) * 2;
+    const ex = x + dir * len, ey = ROPE_Y + oy * (1 + reach * 0.8) + wav;
+    thick(p, x, ROPE_Y + oy * 0.7, ex, ey, 1, k % 2 ? "#e8293f" : "#c81e34");
+    // 末端是一隻往對面伸的小手：掌心＋四根手指
+    p.disc(ex + dir * 2, ey, 3, "#e8293f");
+    p.px(ex + dir * 1, ey - 1, "#ff5a6a");
+    for (let f = 0; f < 4; f += 1) {
+      const fy = ey - 3 + f * 2;
+      p.line(ex + dir * 4, fy, ex + dir * (7 + (f === 1 || f === 2 ? 2 : 0)), fy + (f - 1.5) * 0.8, "#ff5a6a");
+    }
+    p.line(ex + dir * 1, ey + 3, ex + dir * 3, ey + 6, "#ff5a6a"); // 大拇指
+  }
+}
+
+function scissors(p, x, y, open) {
+  const g = p.g;
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  g.rotate(-0.42); // 刀尖朝左下，握把在右上，像參考圖的角度
+  const blade = (a, light) => {
+    g.save();
+    g.rotate(a);
+    p.tri(4, -6, 4, 6, -82, 0, "#5d6474");
+    p.tri(3, -5, 3, 5, -80, 0, light ? "#c9cfd9" : "#a2aab8");
+    p.tri(3, -5, -80, 0, -30, -4, light ? "#f2f4f8" : "#d5dae2");
+    p.line(-6, 1, -76, 0, "#7c8394");
+    g.restore();
+  };
+  blade(-open, false);
+  blade(open, true);
+  const handle = (a) => {
+    g.save();
+    g.rotate(a);
+    p.rect(2, -4, 20, 8, "#8d95a4");
+    p.rect(2, -4, 20, 3, "#d5dae2");
+    p.disc(34, 0, 14, "#5d6474");
+    p.disc(34, 0, 12, "#c9cfd9");
+    p.disc(33, -2, 10, "#e9edf3");
+    p.disc(34, 0, 8, "#0b1430");
+    g.restore();
+  };
+  handle(-0.5 - open * 0.7);
+  handle(0.5 + open * 0.7);
+  p.disc(0, 0, 4, "#5d6474");
+  p.disc(0, 0, 2, "#e9edf3");
+  g.restore();
+}
+
+/** el：動畫開始後經過的秒數（全長約 3.4 秒）。 */
+export function drawCutScene(p, el, t) {
+  p.rect(0, 0, W, H, "#0b1430");
+  p.frame(8, 8, W - 16, H - 16, "#c81e34");
+  const cutX = 128;
+  const snap = 1.4;
+  if (el < snap) {
+    rope(p, 0, W, t);
+    // 剪刀從右上飛進來，張開後剪下
+    const u = Math.min(1, el / 1.0);
+    const e = 1 - (1 - u) ** 3;
+    const sx = cutX + 18 + (1 - e) * 140, sy = ROPE_Y - 6 - (1 - e) * 70;
+    const open = el < 1.0 ? 0.3 : 0.3 * (1 - (el - 1.0) / 0.4);
+    scissors(p, sx, sy, Math.max(0, open));
+  } else {
+    const k = Math.min(1, (el - snap) / 1.2);
+    const e = 1 - (1 - k) ** 3;
+    const gap = 4 + e * 40;
+    rope(p, 0, cutX - gap, t);
+    rope(p, cutX + gap, W, t + 1);
+    frayed(p, cutX - gap, 1, e, t);
+    frayed(p, cutX + gap, -1, e, t);
+    if (el < snap + 0.25) {
+      p.g.globalAlpha = 1 - (el - snap) / 0.25;
+      p.rect(0, 0, W, H, "#ffffff");
+      p.g.globalAlpha = 1;
+    }
+    const sx = cutX + 18 + e * 30, sy = ROPE_Y - 6 - e * 50;
+    p.g.globalAlpha = Math.max(0, 1 - e * 1.4);
+    scissors(p, sx, sy, 0);
+    p.g.globalAlpha = 1;
+  }
+  if (el > 3.0) {
+    p.g.globalAlpha = Math.min(1, (el - 3.0) / 0.4);
+    p.rect(0, 0, W, H, "#110d14");
+    p.g.globalAlpha = 1;
+  }
+}
