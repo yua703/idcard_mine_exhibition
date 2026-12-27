@@ -1,5 +1,5 @@
 /* --u = 舞台上 1 個像素（256×144）在螢幕上的大小 */
-body { display: grid; place-items: center; overflow: hidden; cursor: none; }
+body { display: grid; place-items: center; overflow: hidden; }
 #wrap { position: relative; }
 #stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 #ui { position: absolute; inset: 0; }
