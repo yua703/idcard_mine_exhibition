@@ -42,6 +42,8 @@ function fresh() {
     cards: [],
     cardIdx: -1,
     cardRejected: [],
+    question: "",
+    answered: false,
     wish: null,
     cands: [],
     chosen: -1,
@@ -68,8 +70,10 @@ function publicState() {
     cards: S.cards.map((c, i) => (i === S.cardIdx || S.cardRejected.includes(i) ? c : { hidden: true })),
     cardIdx: S.cardIdx,
     cardRejected: S.cardRejected,
+    question: S.question,
+    answered: S.answered,
     wish: S.wish,
-    cands: S.cands.map((c, i) => ({ n: i + 1, face: c.d.face, poem: c.d.poem, intro: CAND_INTRO[c.kind] ?? CAND_INTRO.other, rejected: !!c.rejected })),
+    cands: S.cands.map((c, i) => ({ n: i + 1, poem: c.d.poem, intro: CAND_INTRO[c.kind] ?? CAND_INTRO.other, rejected: !!c.rejected })),
     chosen: S.chosen,
     advice: S.advice,
     res: S.res,
@@ -182,7 +186,7 @@ function onMessage(msg) {
   else if (a === "seal" && S.phase === "seal") run(seal);
   else if (a === "shuffle" && S.phase === "shuffle") shuffle(msg.d);
   else if (a === "pick" && S.phase === "pick") run(() => pick(msg.i));
-  else if (a === "confirm" && S.phase === "confirm") run(() => confirm(msg.ok));
+  else if (a === "confirm" && S.phase === "confirm") run(() => confirm(Number(msg.k)));
   else if (a === "choose" && S.phase === "choose") run(() => choose(msg.i));
   else if (a === "advice" && S.phase === "advice") run(() => advice(msg.keep));
   else if (a === "throw" && S.phase === "throw") run(doThrow);
@@ -265,26 +269,29 @@ async function afterShuffle() {
 
 async function pick(i) {
   if (i < 0 || i > 2 || S.cardRejected.includes(i)) return;
-  set({ busy: true, cardIdx: i });
+  set({ busy: true, cardIdx: i, answered: false, question: "" });
   anim.flip = { i, t0: performance.now() };
   await sleep(800);
-  const card = CARD[S.cards.at(i).tag];
-  await say(`${card.star}。${card.fortune}`, 1000);
-  await say(`你需要的貴人，是${card.need}。`, 900);
+  const c = S.cards.at(i);
+  const card = CARD[c.tag];
+  await say(`${card.star}……${card.fortune}`, 900);
+  const q = card.ask[c.kind];
   if (S.cardRejected.length >= 2) {
-    await say("這是最後一張了。牌不會再騙你。", 800);
-    return acceptCard();
+    await say(q.replace(/？$/, "。") + "這是最後一張，牌不會騙你。", 900);
+    return acceptCard(0);
   }
+  set({ question: q });
+  await say(q, 200);
   set({ phase: "confirm", busy: false });
-  await say("準不準？", 200);
 }
 
-async function confirm(ok) {
-  if (ok) return acceptCard();
+/** 回答媒婆的問題：0 被說中了、1 有一點、2 完全不是（換一張）。 */
+async function confirm(k) {
+  if (k === 0 || k === 1) return acceptCard(k);
   const rejected = [...S.cardRejected, S.cardIdx];
-  set({ busy: true, cardRejected: rejected });
-  await say("那換一張吧。心比牌誠實。", 400);
-  const left = [0, 1, 2].filter((k) => !rejected.includes(k));
+  set({ busy: true, cardRejected: rejected, question: "" });
+  await say("嗯？那這張牌不是給你的。心比牌誠實，再抽一張。", 400);
+  const left = [0, 1, 2].filter((x) => !rejected.includes(x));
   if (left.length === 1) {
     set({ cardIdx: -1, busy: false });
     return pick(left[0]);
@@ -292,13 +299,16 @@ async function confirm(ok) {
   set({ phase: "pick", cardIdx: -1, busy: false });
 }
 
-async function acceptCard() {
-  const tag = S.cards.at(S.cardIdx).tag;
-  set({ busy: true, wish: tag });
-  await say(`好，就照牌上說的。${CARD[tag].hope}`, 900);
+async function acceptCard(k) {
+  const c = S.cards.at(S.cardIdx);
+  const tag = c.tag;
+  set({ busy: true, wish: tag, answered: true, question: "" });
+  await say(k === 1 ? "有一點，就是很多。" : "果然。牌不會騙人。", 700);
+  await say(c.kind === "same" ? `你不缺「${tag}」，你缺的是一個懂你的同類。` : `你命中，缺了一點「${tag}」。`, 900);
+  await say(`你的貴人，是${CARD[tag].need}。${CARD[tag].hope}`, 1200);
   const cands = pickCandidates(faceList(), tag);
   set({ cands, phase: "choose", chosen: -1 });
-  await say("我這裡有三位，名字先不說。看臉、看他寫的話，選一位吧。", 200);
+  await say("我這裡有三位，臉和名字都先不給你看。讀他寫的話，選一位吧。", 200);
   set({ busy: false });
 }
 
@@ -417,6 +427,7 @@ function renderUI() {
     $("cardNeed").textContent = card.need;
     $("cardHope").textContent = card.hope;
     $("cardFront").style.setProperty("--tag", TAG_COLOR[tag]);
+    $("cardFront").classList.toggle("answered", !!S.answered);
   }
 
   // 候選人
@@ -459,7 +470,7 @@ const MID = Math.round(PLAY_X / 2); // 左邊的中心 80
 const FACE_AT = art.MIRROR.face;
 const BLOCK_X = [MID - 34, MID + 34];
 const CARD_X = [MID - 66, MID - 20, MID + 26];
-const FRAME_X = [3, 55, 107];
+const ROW_Y = [4, 50, 96];
 
 function addHearts(x, y, n, color) {
   for (let i = 0; i < n; i += 1) {
@@ -580,16 +591,18 @@ function frame(now) {
       g.globalAlpha = 1;
     }
     if (S.cardIdx >= 0 && anim.flip && now - anim.flip.t0 > 500) {
-      art.drawCardFront(pen, 12, 8, 136, 128, TAG_COLOR[S.cards.at(S.cardIdx).tag]);
+      const tag = S.cards.at(S.cardIdx).tag;
+      art.drawCardFront(pen, 12, 8, 136, 128, TAG_COLOR[tag]);
+      art.drawTrigram(pen, MID, 29, CARD[tag].lines);
     }
   } else if (["choose", "advice", "throw", "throwing"].includes(ph)) {
     const focus = ph === "throw" || ph === "throwing";
     S.cands.forEach((c, i) => {
       if (focus && i !== S.chosen) return;
-      const fx = focus ? FRAME_X.at(1) : FRAME_X.at(i);
+      const y = focus ? ROW_Y.at(0) : ROW_Y.at(i);
       g.globalAlpha = c.rejected ? 0.35 : 1;
-      art.drawPhotoFrame(pen, fx, 4, 50, focus ? 72 : 136, i === S.chosen || (ph === "advice" && S.advice?.to === i));
-      drawFaceAt(face2, Object.fromEntries(c.d.face.map((id) => [FRAGMENT[id].part, id])), fx + 1, 7, t, {});
+      art.drawPhotoFrame(pen, 3, y, 154, 44, i === S.chosen || (ph === "advice" && S.advice?.to === i));
+      art.drawSilhouette(pen, 7, y + 3, t + i * 0.7);
       g.globalAlpha = 1;
     });
     if (focus) drawThrow(now, t);

@@ -654,3 +654,33 @@ export function drawCutScene(p, el, t) {
     p.g.globalAlpha = 1;
   }
 }
+
+/** 卦的三條線（由上到下，1 實線、0 斷線）。 */
+export function drawTrigram(p, cx, y, lines, color = "#2a1646") {
+  lines.forEach((on, k) => {
+    const yy = y + k * 6;
+    if (on) p.rect(cx - 16, yy, 32, 3, color);
+    else {
+      p.rect(cx - 16, yy, 13, 3, color);
+      p.rect(cx + 3, yy, 13, 3, color);
+    }
+  });
+}
+
+/** 候選人的剪影：三位長得一模一樣，看不出是誰。 */
+export function drawSilhouette(p, x, y, t = 0) {
+  const cx = x + 18;
+  p.g.save();
+  p.g.beginPath();
+  p.g.rect(x, y, 36, 38);
+  p.g.clip();
+  p.oval(cx, y + 38, 16, 11, "#4a3a7a");
+  p.oval(cx, y + 14, 9, 11, "#4a3a7a");
+  p.oval(cx, y + 38, 15, 10, "#120e24");
+  p.oval(cx, y + 14, 8, 10, "#120e24");
+  p.g.restore();
+  // 一個問號
+  const on = Math.floor(t * 2) % 2 === 0;
+  const q = ["0110", "1001", "0010", "0100", "0000", "0100"];
+  q.forEach((row, j) => [...row].forEach((b, i) => b === "1" && p.px(cx - 2 + i, y + 10 + j, on ? "#c58ae0" : "#8a72dc")));
+}

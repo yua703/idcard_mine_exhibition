@@ -4,13 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#1a0f2e">
-  <title>第18組 命定媒合所</title>
+  <title>G18</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/phone.css">
 </head>
 <body data-view="wait">
   <header class="top">
-    <b>命定媒合所</b>
     <span id="stepName"></span>
   </header>
 
@@ -52,20 +51,17 @@
       <div id="cardRow" class="cards"></div>
     </section>
 
-    <!-- 準不準 -->
+    <!-- 媒婆看牌、問你問題 -->
     <section class="view" data-for="confirm">
       <div class="card-face" id="cardFace"></div>
-      <h1>準不準？</h1>
-      <div class="two">
-        <button id="yesBtn" class="big">準</button>
-        <button id="noBtn" class="big ghost">不準，換一張</button>
-      </div>
+      <h1 id="askText"></h1>
+      <div class="two" id="answers"></div>
     </section>
 
     <!-- 選人 -->
     <section class="view" data-for="choose">
       <h1>選一位你想認識的人</h1>
-      <p class="sub">名字先保密。看他的心中面相，還有他寫的話。</p>
+      <p class="sub">臉和名字都先保密。讀他寫的話，憑感覺選。</p>
       <div id="candList" class="cands"></div>
     </section>
 

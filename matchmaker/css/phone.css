@@ -7,11 +7,10 @@ body {
 }
 .top {
   position: sticky; top: 0; z-index: 2;
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: center; align-items: center;
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
   background: #8c1d2c; border-bottom: 3px solid #f2c230;
 }
-.top b { color: #ffe24a; letter-spacing: .2em; }
 .top span { font-size: 13px; color: #ffd0a0; }
 main { padding: 20px 16px calc(env(safe-area-inset-bottom) + 24px); }
 
@@ -94,16 +93,20 @@ button { font: inherit; cursor: pointer; }
 }
 .card-face .star { font-size: 24px; letter-spacing: .3em; padding-bottom: 6px; border-bottom: 3px solid var(--tag); margin-bottom: 4px; }
 .card-face small { color: #8a6a3a; letter-spacing: .2em; margin-top: 6px; }
+.gua { display: grid; gap: 6px; justify-items: center; margin: 6px 0; }
+.gua i { display: block; width: 96px; height: 10px; }
+.gua .yang { background: #2a1646; }
+.gua .yin { background: linear-gradient(90deg, #2a1646 0 42%, transparent 42% 58%, #2a1646 58%); }
 .card-face p { line-height: 1.5; }
 .card-face .need { font-size: 20px; font-weight: 900; color: #8c1d2c; }
 
 /* 候選人 */
 .cands { display: grid; gap: 12px; width: 100%; }
 .cand {
-  display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; text-align: left;
+  display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; text-align: left;
   background: #fff6e0; color: #2a1646; border: 3px solid #f2c230; padding: 10px;
 }
-.cand canvas { width: 84px; height: 98px; background: #2a1646; }
+.cand canvas { width: 72px; height: 76px; background: #2a1646; image-rendering: pixelated; }
 .cand b { display: block; font-size: 18px; }
 .cand small { display: block; color: #8a5ab8; margin: 2px 0 6px; }
 .cand p { line-height: 1.5; font-size: 15px; }

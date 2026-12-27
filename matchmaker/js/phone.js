@@ -1,7 +1,7 @@
 /**
  * 手機端：只負責顯示和送出動作，流程由電視決定。
  */
-import { PARTS, FRAGMENTS, FRAGMENT, CARD, TAG_COLOR } from "./data.js";
+import { PARTS, FRAGMENTS, FRAGMENT, CARD, TAG_COLOR, ANSWERS } from "./data.js";
 import { Pen } from "./pixel.js";
 import * as art from "./art.js";
 import { openLink } from "./link.js";
@@ -54,7 +54,7 @@ function render() {
     $("waitText").textContent = intro && S.ready ? "準備好了，就把你的心交出來。" : "注意聽媒婆說話";
     $("startBtn").hidden = !(intro && S.ready);
   }
-  const key = S.phase + "|" + S.part + "|" + S.cardRejected?.join() + "|" + S.cands?.map((c) => c.rejected).join() + "|" + !!S.match;
+  const key = S.phase + "|" + S.question + "|" + S.part + "|" + S.cardRejected?.join() + "|" + S.cands?.map((c) => c.rejected).join() + "|" + !!S.match;
   if (key !== lastKey) {
     lastKey = key;
     if (v === "face") buildTiles();
@@ -238,10 +238,19 @@ function buildCardFace() {
   const card = CARD[c.tag];
   const el = $("cardFace");
   el.style.setProperty("--tag", TAG_COLOR[c.tag]);
-  el.innerHTML = `<b class="star">${card.star}</b><small>你的運勢</small><p>${card.fortune}</p><small>你需要的貴人</small><p class="need">${card.need}</p><small>對你的期許</small><p>${card.hope}</p>`;
+  const gua = card.lines.map((on) => `<i class="${on ? "yang" : "yin"}"></i>`).join("");
+  el.innerHTML = `<b class="star">${card.star}</b><div class="gua">${gua}</div><small>你的運勢</small><p>${card.fortune}</p>`;
+  $("askText").textContent = S.question || "";
+  const box = $("answers");
+  box.innerHTML = "";
+  ANSWERS.forEach((label, k) => {
+    const b = document.createElement("button");
+    b.className = "big" + (k === 2 ? " ghost" : "");
+    b.textContent = label;
+    b.addEventListener("click", () => !S.busy && act("confirm", { k }));
+    box.appendChild(b);
+  });
 }
-$("yesBtn").addEventListener("click", () => !S.busy && act("confirm", { ok: true }));
-$("noBtn").addEventListener("click", () => !S.busy && act("confirm", { ok: false }));
 
 // ───────── 選人 ─────────
 function buildCands() {
@@ -251,7 +260,8 @@ function buildCands() {
     const b = document.createElement("button");
     b.className = "cand";
     b.disabled = c.rejected;
-    b.innerHTML = `<canvas data-face="${c.face.join(",")}" width="48" height="56"></canvas><div><b>第${["一", "二", "三"][i]}位${c.rejected ? "（沒緣分）" : ""}</b><small>${c.intro}</small><p>${c.poem}</p></div>`;
+    b.innerHTML = `<canvas width="36" height="38"></canvas><div><b>第${["一", "二", "三"][i]}位${c.rejected ? "（沒緣分）" : ""}</b><small>${c.intro}</small><p>${c.poem}</p></div>`;
+    art.drawSilhouette(new Pen(b.querySelector("canvas").getContext("2d")), 0, 0, 0);
     b.addEventListener("click", () => !S.busy && act("choose", { i }));
     list.appendChild(b);
   });
@@ -309,7 +319,7 @@ function buildResult() {
   g.textAlign = "center";
   g.fillStyle = "#ffe24a";
   g.font = "900 52px 'PingFang TC','Noto Sans TC',sans-serif";
-  g.fillText("第18組 命定媒合所", W / 2, 80);
+  g.fillText("G18", W / 2, 80);
 
   const fc = art.faceCanvas();
   const draw = (f, x, y, s) => {
@@ -355,12 +365,12 @@ function buildResult() {
   $("saveBtn").onclick = async () => {
     try {
       const blob = await (await fetch(url)).blob();
-      const file = new File([blob], "命定媒合所.png", { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: "命定媒合所" });
+      const file = new File([blob], "G18.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: "G18" });
     } catch {}
     const a = document.createElement("a");
     a.href = url;
-    a.download = "命定媒合所.png";
+    a.download = "G18.png";
     a.click();
   };
 }
