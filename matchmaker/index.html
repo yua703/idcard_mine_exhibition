@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第18組 命定媒合所｜電視</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/tv.css">
+</head>
+<body data-phase="idle">
+  <div id="wrap">
+    <canvas id="stage" width="384" height="216"></canvas>
+    <div id="ui">
+      <div class="sign" data-box="132,0,120,10">第18組 命定媒合所</div>
+
+      <section id="idle" data-box="226,30,132,134">
+        <div id="qr"></div>
+        <p class="qr-tip">手機掃描，讓媒婆幫你<br>找到命中注定的設計師</p>
+        <p class="room">房號 <b id="roomCode"></b>　<a id="phoneLink" target="_blank" rel="noopener">手機網址</a></p>
+      </section>
+
+      <section id="cardFront" data-box="172,30,126,124" hidden>
+        <p class="star" id="cardStar"></p>
+        <p class="lbl">你的運勢</p>
+        <p class="fortune" id="cardFortune"></p>
+        <p class="lbl">你需要的貴人</p>
+        <p class="need" id="cardNeed"></p>
+        <p class="lbl">對你的期許</p>
+        <p class="hope" id="cardHope"></p>
+      </section>
+
+      <section id="cands" hidden>
+        <article class="cand" id="cand0" data-box="126,18,68,150"><b class="no">第一位</b><p class="intro"></p><p class="poem"></p></article>
+        <article class="cand" id="cand1" data-box="202,18,68,150"><b class="no">第二位</b><p class="intro"></p><p class="poem"></p></article>
+        <article class="cand" id="cand2" data-box="278,18,68,150"><b class="no">第三位</b><p class="intro"></p><p class="poem"></p></article>
+      </section>
+
+      <section id="blocks" hidden>
+        <b class="who" data-box="177,164,30,10">你</b>
+        <b class="who" data-box="271,164,30,10">他</b>
+        <p id="resText" data-box="174,96,130,26"></p>
+      </section>
+
+      <section id="reveal" hidden>
+        <b class="plate" data-box="140,136,96,14">你的心中面相</b>
+        <b class="plate big" id="revealName" data-box="252,136,96,14"></b>
+        <p class="wish" id="revealWish" data-box="140,152,208,12"></p>
+      </section>
+
+      <div id="line" data-box="112,178,264,34">
+        <b class="who">媒婆</b>
+        <p id="lineText"></p>
+        <ol id="steps"><li>拼面相</li><li>抽牌</li><li>選人</li><li>擲筊</li><li>揭曉</li></ol>
+      </div>
+    </div>
+  </div>
+  <pre id="debug"></pre>
+  <p id="netState"></p>
+
+  <script src="vendor/qrcode.min.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="js/tv.js"></script>
+</body>
+</html>

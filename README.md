@@ -6,6 +6,7 @@
 | --- | --- |
 | `ID-Card/` | NFC 個人頁：製作端在首頁 `index.html`、個人頁 `viewer.html?card=<代碼>`（後端 Supabase） |
 | `ID-Card/expo/` | 展場網頁 NOW [  ] HERE（獨立資料夾，可單獨部署） |
+| `matchmaker/` | 命定媒合所：電視（媒婆）＋手機的展場互動，見 `matchmaker/README.md` |
 | `ID-Card-ARweb/` | 舊版 AR 名片，留存紀錄用 |
 
 ## Vercel 部署
@@ -16,6 +17,7 @@
 | --- | --- | --- |
 | 個人頁 | `ID-Card` | https://nowhere-idcard.vercel.app/ |
 | 展場 | `ID-Card/expo` | https://nowhere-expo.vercel.app/ |
+| 媒合所 | `matchmaker` | 待建立 |
 
 部署後：
 

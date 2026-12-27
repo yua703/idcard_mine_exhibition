@@ -1,0 +1,5 @@
+body { margin: 0; background: #0b0614; color: #c9a8ff; font: 14px system-ui, sans-serif; }
+header { padding: 10px 16px; }
+.row { display: flex; gap: 16px; padding: 0 16px 16px; align-items: flex-start; }
+#tv { flex: 1; aspect-ratio: 16 / 9; border: 0; background: #000; }
+#phone { width: 390px; height: 780px; border: 10px solid #222; border-radius: 28px; background: #000; }

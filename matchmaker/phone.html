@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a0f2e">
+  <title>第18組 命定媒合所</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/phone.css">
+</head>
+<body data-view="wait">
+  <header class="top">
+    <b>命定媒合所</b>
+    <span id="stepName"></span>
+  </header>
+
+  <main>
+    <!-- 等待／媒婆說話中 -->
+    <section class="view" data-for="wait">
+      <div class="orb"></div>
+      <h1 id="waitTitle">連線中……</h1>
+      <p id="waitText" class="sub">請看電視，媒婆正在看你</p>
+      <button id="startBtn" class="big" hidden>把心交出來</button>
+    </section>
+
+    <!-- 拼面相 -->
+    <section class="view" data-for="face">
+      <h1 id="faceTitle"></h1>
+      <p class="sub">選一片，<b>往上滑</b>送上電視。選了就不能丟。</p>
+      <div id="tiles" class="tiles"></div>
+      <div class="me"><canvas id="myFace" width="48" height="56"></canvas><span>你的心中面相</span></div>
+    </section>
+
+    <!-- 定型 -->
+    <section class="view" data-for="seal">
+      <div class="me big"><canvas id="sealFace" width="48" height="56"></canvas></div>
+      <h1>搖一搖手機，定型！</h1>
+      <button id="sealBtn" class="big ghost">搖不動？點這裡</button>
+    </section>
+
+    <!-- 洗牌 -->
+    <section class="view" data-for="shuffle">
+      <h1>幫媒婆洗牌</h1>
+      <p class="sub">用手指在下面<b>亂滑亂攪</b></p>
+      <div id="pad" class="pad"><span>攪我</span></div>
+      <div class="bar"><i id="shuffleBar"></i></div>
+    </section>
+
+    <!-- 抽牌 -->
+    <section class="view" data-for="pick">
+      <h1>憑直覺，抽一張</h1>
+      <div id="cardRow" class="cards"></div>
+    </section>
+
+    <!-- 準不準 -->
+    <section class="view" data-for="confirm">
+      <div class="card-face" id="cardFace"></div>
+      <h1>準不準？</h1>
+      <div class="two">
+        <button id="yesBtn" class="big">準</button>
+        <button id="noBtn" class="big ghost">不準，換一張</button>
+      </div>
+    </section>
+
+    <!-- 選人 -->
+    <section class="view" data-for="choose">
+      <h1>選一位你想認識的人</h1>
+      <p class="sub">名字先保密。看他的心中面相，還有他寫的話。</p>
+      <div id="candList" class="cands"></div>
+    </section>
+
+    <!-- 媒婆建議 -->
+    <section class="view" data-for="advice">
+      <h1 id="adviceTitle"></h1>
+      <div class="two">
+        <button id="keepBtn" class="big ghost">我堅持</button>
+        <button id="switchBtn" class="big">聽媒婆的</button>
+      </div>
+    </section>
+
+    <!-- 擲筊 -->
+    <section class="view" data-for="throw">
+      <h1>擲筊</h1>
+      <p class="sub">一片是你，一片是他。<br><b>把手機往下甩</b>，或在下面往下滑。</p>
+      <div id="throwPad" class="pad throw"><span>↓ 往下滑擲出 ↓</span></div>
+    </section>
+
+    <section class="view" data-for="throwing">
+      <div class="orb"></div>
+      <h1 id="throwTitle">神明正在決定……</h1>
+      <p class="sub">看電視！</p>
+    </section>
+
+    <!-- 揭曉 -->
+    <section class="view" data-for="reveal">
+      <h1 id="revealTitle"></h1>
+      <img id="resultImg" class="result" alt="你的命定結果">
+      <button id="saveBtn" class="big">存到手機</button>
+      <p class="sub">也可以長按圖片儲存。<br>把手伸給工作人員，剪下紅線，帶著它去找他。</p>
+    </section>
+
+    <section class="view" data-for="gone">
+      <h1>這一輪結束了</h1>
+      <p class="sub">想再玩一次，請重新掃描電視上的 QR code。</p>
+    </section>
+  </main>
+
+  <div id="busy">媒婆說話中……</div>
+
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="js/phone.js"></script>
+</body>
+</html>

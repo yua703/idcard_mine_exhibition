@@ -1,0 +1,76 @@
+/* --u = 舞台上 1 個像素在螢幕上的大小 */
+body { display: grid; place-items: center; overflow: hidden; cursor: none; }
+#wrap { position: relative; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ui { position: absolute; inset: 0; }
+#ui [data-box] { position: absolute; }
+
+.sign {
+  display: grid; place-items: center;
+  color: #ffe24a; font-weight: 900; letter-spacing: .2em;
+  font-size: calc(var(--u) * 6.5);
+  text-shadow: 0 calc(var(--u) * .6) 0 #5a0d18;
+}
+
+/* 等待中：QR */
+#idle {
+  display: grid; justify-items: center; align-content: center; gap: calc(var(--u) * 3);
+  background: #fff6e0; color: #2a1646;
+  border: calc(var(--u) * 1.5) solid #f2c230; outline: calc(var(--u)) solid #8c1d2c;
+  padding: calc(var(--u) * 4);
+}
+#qr { width: calc(var(--u) * 82); height: calc(var(--u) * 82); }
+#qr svg { width: 100%; height: 100%; display: block; }
+.qr-tip { text-align: center; font-weight: 800; font-size: calc(var(--u) * 6); line-height: 1.35; }
+.room { font-size: calc(var(--u) * 4); color: #6b4a8a; }
+.room b { letter-spacing: .15em; color: #2a1646; }
+.room a { color: #8c1d2c; }
+
+/* 牌面 */
+#cardFront {
+  display: grid; grid-template-rows: calc(var(--u) * 15) repeat(6, auto); gap: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 2) calc(var(--u) * 8) calc(var(--u) * 6); color: #2a1646; text-align: center;
+}
+#cardFront .star { display: grid; place-items: center; font-size: calc(var(--u) * 8); font-weight: 900; letter-spacing: .3em; color: #2a1646; }
+#cardFront .lbl { font-size: calc(var(--u) * 4.2); color: #8a6a3a; letter-spacing: .2em; margin-top: calc(var(--u) * 5); }
+#cardFront .fortune, #cardFront .hope { font-size: calc(var(--u) * 5.6); line-height: 1.45; }
+#cardFront .need { font-size: calc(var(--u) * 8); font-weight: 900; line-height: 1.3; color: #8c1d2c; }
+
+/* 候選人 */
+.cand { display: grid; align-content: start; justify-items: center; padding: calc(var(--u) * 66) calc(var(--u) * 4) 0; text-align: center; transition: opacity .3s; }
+.cand .no { font-size: calc(var(--u) * 6); color: #ffe24a; letter-spacing: .15em; }
+.cand .intro { font-size: calc(var(--u) * 4); color: #c9a8ff; margin: calc(var(--u) * 2) 0; line-height: 1.35; }
+.cand .poem { font-size: calc(var(--u) * 4.8); line-height: 1.45; }
+.cand.rejected { opacity: .35; }
+.cand.rejected .no::after { content: "（沒緣分）"; font-size: .7em; color: #ff8a9a; }
+#cands.focus .cand { display: none; }
+#cands.focus .cand.chosen { display: grid; padding-top: calc(var(--u) * 66); height: auto !important; left: calc(var(--u) * 202) !important; }
+#cands.focus .cand.chosen .poem, #cands.focus .cand.chosen .intro { display: none; }
+
+/* 擲筊 */
+#blocks .who { display: grid; place-items: center; font-size: calc(var(--u) * 6); color: #ffe24a; }
+#resText { font-size: calc(var(--u) * 10); font-weight: 900; color: #ff8a9a; display: grid; place-items: center; text-shadow: 0 calc(var(--u) * .8) 0 #2a1646; }
+#resText.holy { color: #ffe24a; font-size: calc(var(--u) * 16); animation: pop .5s; }
+@keyframes pop { from { transform: scale(2.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 揭曉 */
+#reveal .plate { display: grid; place-items: center; background: #fff6e0; color: #2a1646; font-size: calc(var(--u) * 5.5); border: calc(var(--u) * .8) solid #f2c230; }
+#reveal .plate.big { background: #ffe24a; font-size: calc(var(--u) * 8); font-weight: 900; letter-spacing: .3em; animation: pop .6s; }
+#reveal .wish { text-align: center; font-size: calc(var(--u) * 5); color: #ffe9a8; }
+
+/* 對話框 */
+#line {
+  background: #fff6e0ee; color: #2a1646;
+  border: calc(var(--u) * 1.2) solid #8c1d2c; outline: calc(var(--u) * .8) solid #f2c230;
+  padding: calc(var(--u) * 3) calc(var(--u) * 5);
+}
+#line .who { position: absolute; top: calc(var(--u) * -6); left: calc(var(--u) * 4); background: #8c1d2c; color: #ffe24a; font-size: calc(var(--u) * 5); padding: 0 calc(var(--u) * 3); }
+#lineText { font-size: calc(var(--u) * 7.2); font-weight: 700; line-height: 1.35; }
+#steps { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * -6); margin: 0; padding: 0; list-style: none; display: flex; gap: calc(var(--u) * 1.5); }
+#steps li { background: #3a1d6e; color: #9a86d8; font-size: calc(var(--u) * 4); padding: 0 calc(var(--u) * 2); }
+#steps li.on { background: #f2c230; color: #2a1646; }
+body[data-phase="idle"] #steps { display: none; }
+
+#debug, #netState { display: none; position: fixed; left: 4px; top: 4px; margin: 0; font: 11px/1.3 monospace; color: #0f0; background: #000c; padding: 6px; max-height: 90vh; overflow: auto; z-index: 9; }
+body.debug #debug { display: block; }
+body.debug #netState { display: block; top: auto; bottom: 4px; }
