@@ -221,123 +221,186 @@ export function fragmentTile(id, t = 0, ghost = true) {
 }
 
 // ───────── 舞台 ─────────
+// 整個電視畫面只有 256×144 個像素，放大到電視上，每一格都是大方塊。
+export const W = 256;
+export const H = 144;
 
-export const W = 384;
-export const H = 216;
+// 配色（暗色、低飽和，參考暗森林像素風）
+export const PAL = {
+  bg: "#15111a", bg2: "#1c1622", panel: "#110d14",
+  gold: "#c9a24a", goldD: "#7d6226",
+  red: "#9e2a2b", redD: "#651a1d", redL: "#c2463b",
+  skin: "#e6c3b0", skinD: "#b88f86", skinS: "#8f6a68",
+  nail: "#121016", nailL: "#3a3444",
+  wax: "#efe6cf", waxD: "#c9bd9e",
+  brass: "#a8823a", brassD: "#5e4620",
+  hair: "#a3322b", hairL: "#d0553c"
+};
 
-const stars = Array.from({ length: 40 }, (_, i) => ({ x: (i * 97) % W, y: (i * 53) % 120, s: (i * 7) % 5 }));
+const motes = Array.from({ length: 18 }, (_, i) => ({ x: (i * 53) % W, y: (i * 37) % H, k: i }));
 
-export function drawStage(p, t) {
-  const bands = ["#1a0f2e", "#21123a", "#2a1646", "#331a52"];
-  bands.forEach((c, i) => p.rect(0, i * 44, W, 44, c));
-  p.rect(0, 176, W, 40, "#3a1d5c");
-  for (const s of stars) {
-    if (Math.floor(t * 2 + s.s) % 5 !== 0) p.px(s.x, s.y, s.s > 2 ? "#ffe9a8" : "#9a86d8");
-  }
-  // 桌子與桌巾
-  p.rect(0, 172, W, 44, "#4a2416");
-  p.rect(0, 172, W, 3, "#6b3a22");
-  for (let x = 0; x < W; x += 8) p.tri(x, 175, x + 8, 175, x + 4, 181, "#8c1d2c");
-  // 布幕
-  drawCurtain(p, 0, false, t);
-  drawCurtain(p, W - 34, true, t);
-  p.rect(0, 0, W, 10, "#8c1d2c");
-  for (let x = 0; x < W; x += 12) {
-    p.tri(x, 10, x + 12, 10, x + 6, 16, "#8c1d2c");
-    p.px(x + 6, 17, "#f2c230");
-  }
-  p.rect(0, 9, W, 1, "#f2c230");
-}
-
-function drawCurtain(p, x, right, t) {
-  const sway = Math.sin(t * 0.8) * 1.5;
-  for (let i = 0; i < 34; i += 1) {
-    const shade = i % 6 < 3 ? "#a01f33" : "#7d1626";
-    const bottom = 200 + Math.round(Math.sin(i * 0.7 + t) * 2);
-    const xx = right ? x + i : x + i;
-    p.rect(xx + Math.round(sway * (right ? -1 : 1) * (i / 34)), 0, 1, bottom, shade);
-  }
-  p.rect(right ? x : x + 30, 96, 4, 6, "#f2c230");
-}
-
-/** 媒婆（約 64×80）。opts.talk：是否在說話；opts.ballGlow：水晶球亮度 0~1。 */
-export function drawMatchmaker(p, x, y, t, { talk = false, ballGlow = 0, wave = 0 } = {}) {
-  const breath = Math.sin(t * 1.6) > 0 ? 0 : 1;
-  const blink = (t % 4.2) < 0.14;
-  const hy = y + breath;
-  // 身體
-  p.rect(x + 12, y + 48, 40, 34, "#c4233a");
-  p.rect(x + 8, y + 56, 48, 26, "#c4233a");
-  p.tri(x + 24, y + 48, x + 40, y + 48, x + 32, y + 60, "#f2c230");
-  p.tri(x + 26, y + 48, x + 38, y + 48, x + 32, y + 57, "#f4c7a1");
-  p.rect(x + 8, y + 56, 2, 26, "#9a1a2c");
-  p.rect(x + 54, y + 56, 2, 26, "#9a1a2c");
-  // 頭髮與髮髻
-  p.disc(x + 32, hy + 8, 9, "#1b1420");
-  p.oval(x + 32, hy + 27, 17, 15, "#1b1420");
-  p.disc(x + 44, hy + 9, 4, "#e0303a");
-  p.px(x + 44, hy + 9, "#ffe24a");
-  p.line(x + 22, hy + 6, x + 30, hy + 2, "#f2c230");
-  // 臉
-  p.oval(x + 32, hy + 31, 13, 14, "#f2c4a0");
-  p.rect(x + 19, hy + 17, 26, 5, "#1b1420");
-  p.px(x + 19, hy + 22, "#1b1420");
-  p.px(x + 44, hy + 22, "#1b1420");
-  // 眉眼
-  p.line(x + 24, hy + 25, x + 28, hy + 24, "#1b1420");
-  p.line(x + 36, hy + 24, x + 40, hy + 25, "#1b1420");
-  if (blink) {
-    p.rect(x + 25, hy + 29, 4, 1, INK);
-    p.rect(x + 36, hy + 29, 4, 1, INK);
-  } else {
-    p.rect(x + 25, hy + 28, 4, 2, INK);
-    p.rect(x + 36, hy + 28, 4, 2, INK);
-    p.px(x + 26, hy + 28, "#ffffff");
-    p.px(x + 37, hy + 28, "#ffffff");
-  }
-  // 腮紅與痣
-  p.g.globalAlpha = 0.55;
-  p.disc(x + 23, hy + 35, 2, "#ff5a7a");
-  p.disc(x + 41, hy + 35, 2, "#ff5a7a");
+/** 左邊互動區的背景：深色、飄著幾顆螢火。 */
+export function drawBackdrop(p, x, w, t) {
+  p.rect(x, 0, w, H, PAL.bg);
+  p.g.globalAlpha = 0.5;
+  p.oval(x + w / 2, H / 2 + 6, w / 2 - 6, H / 2 - 10, PAL.bg2);
   p.g.globalAlpha = 1;
-  p.rect(x + 39, hy + 38, 2, 2, "#3a1a1a");
-  // 嘴
-  const open = talk && Math.floor(t * 10) % 2 === 0;
-  if (open) {
-    p.oval(x + 32, hy + 40, 3, 2, "#7a1020");
-    p.rect(x + 29, hy + 38, 7, 1, "#d42a3a");
-  } else {
-    p.rect(x + 29, hy + 39, 7, 2, "#d42a3a");
-    p.px(x + 29, hy + 38, "#d42a3a");
-    p.px(x + 35, hy + 38, "#d42a3a");
+  for (const m of motes) {
+    const mx = x + ((m.x + Math.sin(t * 0.3 + m.k) * 6) % w + w) % w;
+    const my = (m.y - t * (2 + (m.k % 3)) + H * 10) % H;
+    if ((Math.floor(t * 1.5 + m.k) % 4) !== 0) p.px(mx, my, m.k % 3 ? "#5f7a4a" : "#b9c96a");
   }
-  // 水晶球與雙手
-  drawBall(p, x + 32, y + 72, t, ballGlow);
-  const lift = Math.round(wave * 6);
-  p.disc(x + 19, y + 71 - lift, 4, "#f2c4a0");
-  p.disc(x + 45, y + 71, 4, "#f2c4a0");
+}
+
+/** 右邊空白的預留區（還沒想好要放什麼）。 */
+export function drawEmpty(p, x, w) {
+  p.rect(x, 0, w, H, PAL.panel);
+}
+
+function thick(p, x0, y0, x1, y1, r, c) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i += 1) {
+    const u = i / n;
+    p.disc(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, r, c);
+  }
+}
+
+function finger(p, x0, y0, x1, y1, ring) {
+  thick(p, x0, y0, x1, y1, 1, PAL.skin);
+  p.line(x0, y0 + 1, x1, y1 + 1, PAL.skinD);
+  // 長長的黑指甲
+  const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  thick(p, x1, y1, x1 + ux * 3, y1 + uy * 3, 1, PAL.nail);
+  p.px(x1 + ux * 4, y1 + uy * 4, PAL.nail);
+  p.px(x1 + ux * 1, y1 + uy * 1 - 1, PAL.nailL);
+  if (ring) {
+    const rx = x0 + dx * 0.45, ry = y0 + dy * 0.45;
+    p.rect(rx - 1, ry - 1, 3, 3, ring === "gem" ? "#9aa0ad" : PAL.brass);
+    if (ring === "gem") p.px(rx, ry, "#8a2c7a");
+  }
+}
+
+function candle(p, x, y, h, t, k) {
+  // 燭台
+  p.rect(x - 4, y + h, 9, 2, PAL.brass);
+  p.rect(x - 1, y + h + 2, 3, 10, PAL.brassD);
+  p.rect(x - 5, y + h + 12, 11, 3, PAL.brass);
+  p.rect(x - 6, y + h + 15, 13, 2, PAL.brassD);
+  // 蠟燭與蠟滴
+  p.rect(x - 2, y, 5, h, PAL.wax);
+  p.rect(x + 2, y, 1, h, PAL.waxD);
+  p.rect(x - 2, y + 2, 1, 4 + k, PAL.waxD);
+  p.px(x + 1, y + 5, PAL.waxD);
+  // 火焰
+  const f = Math.round(Math.sin(t * 9 + k) * 0.8);
+  p.g.globalAlpha = 0.18;
+  p.disc(x, y - 4, 6, "#ffb347");
+  p.g.globalAlpha = 1;
+  p.tri(x - 1 + f, y - 1, x + 2 + f, y - 1, x + f + 0.5, y - 7, "#ffcf6b");
+  p.px(x + f, y - 2, "#fff4cf");
+  p.px(x, y - 1, "#3a2a20");
+}
+
+/**
+ * 媒婆的攤位（不露臉）：燭光、紅桌巾、水晶球，和戴著戒指的雙手。
+ * ox：左邊界；w：寬度（約 96）；glow：水晶球亮度 0~1；spell：手指施法的幅度。
+ */
+export const BOOTH = { ballY: 64, tableY: 88 };
+
+export function drawBooth(p, ox, w, t, { glow = 0.5, spell = 0 } = {}) {
+  const cx = ox + w / 2;
+  const { ballY, tableY } = BOOTH;
+  p.rect(ox, 0, w, H, "#120c10");
+  // 背後的光暈
+  p.g.globalAlpha = 0.25 + glow * 0.2;
+  p.disc(cx, ballY - 8, 34, "#3a1818");
+  p.g.globalAlpha = 1;
+  // 上方垂下的紅髮（媒婆低著頭，看不到臉）
+  for (let k = 0; k < 5; k += 1) {
+    const hx = cx - 14 + k * 7;
+    for (let y = 0; y < 14 + (k % 2) * 6; y += 1) {
+      const x = hx + Math.round(Math.sin(y * 0.35 + t * 1.2 + k) * 2);
+      p.px(x, y, k % 2 ? PAL.hair : PAL.hairL);
+      p.px(x + 1, y, PAL.hair);
+    }
+  }
+  // 紅桌巾
+  p.rect(ox, tableY, w, H - tableY, PAL.red);
+  for (let x = ox; x < ox + w; x += 6) {
+    p.rect(x, tableY, 1, H - tableY, PAL.redD);
+    p.px(x + 3, tableY + 1 + ((x * 7) % 5), PAL.redL);
+  }
+  p.rect(ox, tableY - 1, w, 1, PAL.redL);
+  // 蠟燭（底座踩在桌上）
+  candle(p, ox + 11, tableY - 40, 23, t, 0);
+  candle(p, ox + w - 12, tableY - 36, 19, t, 2);
+  // 水晶球座
+  p.rect(cx - 13, ballY + 18, 27, 6, "#1d1a20");
+  p.rect(cx - 13, ballY + 18, 27, 1, PAL.brass);
+  p.rect(cx - 15, ballY + 24, 31, 2, PAL.brassD);
+  drawBall(p, cx, ballY, t, glow);
+  // 上面那隻手：從左上伸過來，手指往下罩住球
+  const s = Math.sin(t * 2.2) * (0.6 + spell * 1.4);
+  const uy = ballY - 34;
+  p.rect(ox, uy - 8, 16, 14, "#2a1a1e");
+  p.rect(ox, uy - 8, 16, 2, PAL.red);
+  p.oval(ox + 22, uy + 10, 9, 6, PAL.skin);
+  p.oval(ox + 22, uy + 12, 8, 3, PAL.skinD);
+  finger(p, ox + 26, uy + 12, ox + 31 + s, uy + 24, "gem");
+  finger(p, ox + 29, uy + 10, ox + 37 + s, uy + 20, null);
+  finger(p, ox + 30, uy + 7, ox + 41 + s, uy + 15, null);
+  finger(p, ox + 20, uy + 14, ox + 23, uy + 25 + s, "band");
+  // 下面那隻手：從右邊伸過來，手指往左搭在球前
+  const ly = ballY - 4;
+  p.rect(ox + w - 14, ly - 4, 14, 14, "#2a1a1e");
+  p.rect(ox + w - 14, ly - 4, 2, 14, PAL.red);
+  p.oval(ox + w - 22, ly + 6, 9, 6, PAL.skin);
+  p.oval(ox + w - 22, ly + 8, 8, 3, PAL.skinD);
+  finger(p, ox + w - 28, ly + 3, ox + w - 41 - s, ly - 2, "gem");
+  finger(p, ox + w - 29, ly + 6, ox + w - 44 - s, ly + 5, "band");
+  finger(p, ox + w - 28, ly + 9, ox + w - 42 - s, ly + 12, null);
+  finger(p, ox + w - 24, ly + 11, ox + w - 34, ly + 17 - s, null);
 }
 
 export function drawBall(p, cx, cy, t, glow = 0) {
-  if (glow > 0) {
-    p.g.globalAlpha = 0.18 * glow;
-    p.disc(cx, cy, 20, "#c9a8ff");
-    p.g.globalAlpha = 0.28 * glow;
-    p.disc(cx, cy, 15, "#e3d2ff");
-    p.g.globalAlpha = 1;
+  p.g.globalAlpha = 0.1 + 0.2 * glow;
+  p.disc(cx, cy, 24, "#ff9b6b");
+  p.g.globalAlpha = 1;
+  p.disc(cx, cy, 18, "#b4504a");
+  p.disc(cx, cy, 16, "#d8735a");
+  p.disc(cx + 1, cy + 2, 11, "#f0a070");
+  p.disc(cx + 1, cy + 3, 6, "#ffd29a");
+  // 球裡的火焰漩渦
+  for (let k = 0; k < 14; k += 1) {
+    const a = t * (0.8 + glow * 2.5) + k * 0.9;
+    const r = 3 + (k % 5) * 2.4;
+    p.px(cx + Math.cos(a) * r, cy + 2 + Math.sin(a) * r * 0.75, k % 3 ? "#fff0d0" : "#ffe08a");
   }
-  p.rect(cx - 9, cy + 10, 18, 4, "#c99a14");
-  p.rect(cx - 7, cy + 9, 14, 2, "#f2c230");
-  p.disc(cx, cy, 11, "#4a2f9a");
-  p.disc(cx, cy, 9, "#5d3fb8");
-  for (let k = 0; k < 6; k += 1) {
-    const a = t * (1.2 + glow * 3) + k * 1.05;
-    const r = 3 + (k % 3) * 2;
-    p.px(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.7, k % 2 ? "#c9a8ff" : "#ffffff");
-  }
-  p.px(cx - 5, cy - 6, "#ffffff");
-  p.px(cx - 4, cy - 6, "#ffffff");
-  p.px(cx - 5, cy - 5, "#ffffff");
+  // 反光
+  p.rect(cx - 10, cy - 11, 4, 2, "#ffffffaa");
+  p.rect(cx - 11, cy - 9, 2, 3, "#ffffff88");
+  p.ring(cx, cy, 17, "#f6c4a0");
+}
+
+/** 布幕：open 0＝全關、1＝全開（往兩邊收）。 */
+export function drawCurtain(p, ox, w, open, t) {
+  if (open >= 1) return;
+  const half = w / 2;
+  const cover = Math.round(half * (1 - open));
+  const fold = (x0, width, dir) => {
+    for (let i = 0; i < width; i += 1) {
+      const k = Math.floor((i + (dir > 0 ? 0 : 1) * 3) / 3) % 3;
+      const col = [PAL.red, "#86222a", PAL.redD].at(k);
+      const sway = Math.round(Math.sin(t * 1.5 + i * 0.4) * (1 - open));
+      p.rect(x0 + i, 0, 1, H - 4 + sway, col);
+    }
+  };
+  fold(ox, cover, 1);
+  fold(ox + w - cover, cover, -1);
+  p.rect(ox, 0, w, 6, PAL.redD);
+  for (let x = ox; x < ox + w; x += 6) p.tri(x, 6, x + 6, 6, x + 3, 9, PAL.redD);
+  p.rect(ox, 5, w, 1, PAL.gold);
 }
 
 /** 牌背（40×56）。 */

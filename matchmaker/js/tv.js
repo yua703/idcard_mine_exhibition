@@ -2,8 +2,7 @@
  * 電視端：媒婆舞台。整個體驗的流程都由這裡決定，手機只送出動作。
  *
  * 隱藏按鍵（給工作人員）：
- *   C 或 Enter：剪紅線（揭曉之後按）
- *   空白鍵：重來，換下一位觀眾
+ *   空白鍵（或 Enter）：播剪紅線動畫，同時關上布幕、回到 QR code，換下一位觀眾
  *   D：顯示／隱藏除錯資訊　F：全螢幕
  */
 import { PARTS, FRAGMENT, CARD, TAG_COLOR, TRAIT_WORD, TRAIT_READ, CAND_INTRO, num } from "./data.js";
@@ -27,6 +26,9 @@ let tok = 0;
 let link = null;
 let lastAct = 0;
 const anim = { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 };
+// 版面：split＝左邊佔的比例；curtain＝布幕打開的程度（0 關、1 開）。
+const IDLE_SPLIT = 0.34, PLAY_SPLIT = 0.62;
+const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 0, curtainTo: 0 };
 
 function fresh() {
   return {
@@ -129,21 +131,38 @@ function reset() {
   link?.close();
   S = fresh();
   Object.assign(anim, { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 });
+  Object.assign(lay, { splitTo: IDLE_SPLIT, curtainTo: 0 });
   link = openLink(S.room, "tv", onMessage, (st) => ($("netState").textContent = st));
   drawQR();
   speech.text = "";
   speech.shown = 0;
   renderSpeech();
   push();
-  idleTalk();
 }
 
-async function idleTalk() {
+/** 空白鍵：剪紅線動畫＋關布幕＋回到 QR code。 */
+let closing = false;
+async function closeAndReset() {
+  if (closing || S.phase === "idle") return;
+  closing = true;
+  tok += 1;
   const t = tok;
   try {
-    await sleep(600, t);
-    await say("下一位有緣人，請進。綁好紅線，用手機掃一下。", 999999);
+    set({ phase: "bye", busy: true });
+    anim.cut = performance.now();
+    addHearts(PLAY_X + 34, 120, 26, "#ff4d6d");
+    speech.text = "緣分，就交給你了。";
+    speech.shown = speech.text.length;
+    speech.talking = false;
+    renderSpeech();
+    await sleep(1800, t);
+    lay.curtainTo = 0;
+    await sleep(1100, t);
+    lay.splitTo = IDLE_SPLIT;
+    await sleep(900, t);
   } catch {}
+  closing = false;
+  reset();
 }
 
 async function run(fn) {
@@ -177,7 +196,12 @@ function onMessage(msg) {
 
 async function intro(t) {
   lastAct = Date.now();
-  set({ phase: "intro", ready: false, busy: true });
+  set({ phase: "opening", ready: false, busy: true });
+  lay.splitTo = PLAY_SPLIT;
+  await sleep(1000);
+  lay.curtainTo = 1;
+  await sleep(1500);
+  set({ phase: "intro" });
   await say("嗯……面相不錯嘛。", 900);
   await say("但長這麼好看，該不會整過形、在隱瞞什麼吧？", 1000);
   await say("人的臉會騙人，心不會。把你心中的臉，拼給我看。", 600);
@@ -198,7 +222,7 @@ async function place(id) {
   anim.fly = { id, part: part.id, t0: performance.now() };
   await sleep(750);
   anim.fly = null;
-  addHearts(250, 90, 4, TAG_COLOR[frag.tag]);
+  addHearts(MID, 60, 4, TAG_COLOR[frag.tag]);
   set({ face: { ...S.face, [part.id]: id }, part: S.part + 1, busy: false });
   if (S.part >= PARTS.length) {
     set({ phase: "seal" });
@@ -323,7 +347,7 @@ async function doThrow() {
   await sleep(500);
   if (res.holy) {
     set({ resText: "聖筊" });
-    addHearts(235, 110, 24, "#ff6fa8");
+    addHearts(MID, 96, 24, "#ff6fa8");
     await say("聖筊！成了！", 900);
     return reveal(c, res);
   }
@@ -344,34 +368,22 @@ async function reveal(c, res) {
   await say(`他是——${c.d.name}。`, 1200);
   for (const line of lines) await say(line, 1300);
   await say("其實不是我算得準，是你的心自己說的。", 1500);
-  await say(`去吧。剪下紅線，帶著它去找${c.d.name}。`, 400);
+  await say(`剪下紅線，帶著它去找${c.d.name}吧。`, 400);
   set({ busy: false });
-}
-
-async function cut() {
-  if (S.phase !== "reveal" || anim.cut) return;
-  anim.cut = performance.now();
-  addHearts(150, 190, 30, "#ff4d6d");
-  set({ phase: "cut" });
-  await say(`緣分，就交給你了。`, 7000);
-  set({ phase: "bye" });
-  await say("下一位有緣人……", 3000);
-  reset();
 }
 
 // ───────── 鍵盤（工作人員） ─────────
 addEventListener("keydown", (e) => {
-  if (e.key === "c" || e.key === "C" || e.key === "Enter") run(cut);
-  else if (e.key === " ") {
+  if (e.key === " " || e.key === "Enter" || e.key === "c" || e.key === "C") {
     e.preventDefault();
-    reset();
+    run(closeAndReset);
   } else if (e.key === "d" || e.key === "D") document.body.classList.toggle("debug");
   else if (e.key === "f" || e.key === "F") document.documentElement.requestFullscreen?.();
 });
 
-// 太久沒動作就重來（揭曉之後不算）。
+// 太久沒動作就自動收攤（揭曉之後不算）。
 setInterval(() => {
-  if (S.phase !== "idle" && !["reveal", "cut", "bye"].includes(S.phase) && Date.now() - lastAct > 150000) reset();
+  if (!["idle", "reveal", "bye"].includes(S.phase) && Date.now() - lastAct > 150000) run(closeAndReset);
   link?.send({ type: "state", s: publicState() });
 }, 2000);
 
@@ -398,8 +410,6 @@ function drawQR() {
 // ───────── HTML 疊層 ─────────
 function renderUI() {
   document.body.dataset.phase = S.phase;
-  const step = { intro: 1, face: 1, seal: 1, read: 1, shuffle: 2, pick: 2, confirm: 2, choose: 3, advice: 3, throw: 4, throwing: 4, reveal: 5, cut: 5, bye: 5 }[S.phase] ?? 0;
-  document.querySelectorAll("#steps li").forEach((li, i) => li.classList.toggle("on", i < step));
 
   // 牌面
   if (S.cardIdx >= 0) {
@@ -432,7 +442,7 @@ function renderUI() {
 
   // 揭曉
   const m = S.match;
-  $("reveal").hidden = !m || !["reveal", "cut", "bye"].includes(S.phase);
+  $("reveal").hidden = !m || !["reveal", "bye"].includes(S.phase);
   if (m) {
     $("revealName").textContent = m.name;
     $("revealWish").textContent = `你想找：${m.myWish}　｜　他想找：${m.wish}`;
@@ -446,144 +456,158 @@ function renderUI() {
 }
 
 // ───────── 畫面 ─────────
-const MM = { x: 30, y: 92 };
-const BALL = { x: MM.x + 32, y: MM.y + 72 };
-const FACE_AT = { x: 187, y: 26, s: 2 };
-const BLOCK_X = [192, 286];
+// 互動時：左邊 0～PLAY_X 是舞台，右邊 PLAY_X～W 是媒婆的攤位。
+const PLAY_X = Math.round(art.W * PLAY_SPLIT); // 159
+const MID = Math.round(PLAY_X / 2); // 左邊的中心 80
+const FACE_AT = { x: MID - 24, y: 34 };
+const BLOCK_X = [MID - 34, MID + 34];
+const CARD_X = [MID - 66, MID - 20, MID + 26];
+const FRAME_X = [3, 55, 107];
 
 function addHearts(x, y, n, color) {
   for (let i = 0; i < n; i += 1) {
-    anim.hearts.push({ x, y, vx: (Math.random() - 0.5) * 80, vy: -40 - Math.random() * 60, life: 1, color });
+    anim.hearts.push({ x, y, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 40, life: 1, color });
   }
 }
 
-function drawFaceAt(fc, f, x, y, s, t, opts) {
+function drawFaceAt(fc, f, x, y, t, opts) {
   fc.p.g.clearRect(0, 0, art.FACE_W, art.FACE_H);
   art.drawFace(fc.p, f, t, opts);
-  g.drawImage(fc.c, x, y, art.FACE_W * s, art.FACE_H * s);
+  g.drawImage(fc.c, Math.round(x), Math.round(y));
 }
 
 function regionCenter(part) {
   const r = art.REGION[part];
-  return { x: FACE_AT.x + (r.x + r.w / 2) * FACE_AT.s, y: FACE_AT.y + (r.y + r.h / 2) * FACE_AT.s };
+  return { x: FACE_AT.x + r.x + r.w / 2, y: FACE_AT.y + r.y + r.h / 2 };
 }
 
-function drawString(t, now) {
-  const x0 = BALL.x + 10, y0 = BALL.y + 6, x1 = 132, y1 = 216;
-  const pts = [];
-  for (let i = 0; i <= 24; i += 1) {
-    const u = i / 24;
-    pts.push([x0 + (x1 - x0) * u + Math.sin(t * 2 + u * 7) * 2 * Math.sin(u * Math.PI), y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * 6]);
-  }
-  let cutT = anim.cut ? (now - anim.cut) / 1000 : -1;
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    let [ax, ay] = pts.at(i), [bx, by] = pts.at(i + 1);
+/** 紅線：從水晶球座往左下，穿過分界線，從畫面下緣出去（接到電視外的真紅線）。 */
+function drawString(t, now, bx) {
+  const x0 = bx - 14, y0 = art.BOOTH.ballY + 22, x1 = bx - 44, y1 = art.H;
+  const cutT = anim.cut ? (now - anim.cut) / 1000 : -1;
+  const N = 16;
+  for (let i = 0; i < N; i += 1) {
+    const u0 = i / N, u1 = (i + 1) / N;
+    const pt = (u) => [x0 + (x1 - x0) * u - Math.sin(u * Math.PI) * 10, y0 + (y1 - y0) * u + Math.sin(t * 2 + u * 6) * Math.sin(u * Math.PI) * 1.5];
+    let [ax, ay] = pt(u0), [bx2, by] = pt(u1);
     if (cutT >= 0) {
-      const side = i < 12 ? -1 : 1;
-      const k = Math.min(cutT, 2.5);
-      const fall = k * k * 30 * (side < 0 ? (12 - i) / 12 : (i - 12) / 12);
-      ax += side * k * 8; bx += side * k * 8;
-      ay += fall; by += fall;
-      if (cutT > 2.5) continue;
-      if (i === 11 || i === 12) continue;
+      if (i === 7 || i === 8) continue; // 中間斷開
+      const side = i < 8 ? -1 : 1;
+      const k = Math.min(cutT, 1.6);
+      const w = side < 0 ? (8 - i) / 8 : (i - 8) / 8;
+      const drop = k * k * 22 * w;
+      ax += side * k * 3 * w; bx2 += side * k * 3 * w;
+      ay += drop; by += drop;
+      if (cutT > 1.6) continue;
     }
-    pen.line(ax, ay, bx, by, "#ff2d4a");
+    pen.line(ax - 1, ay, bx2 - 1, by, "#2a0a10");
+    pen.line(ax + 2, ay, bx2 + 2, by, "#2a0a10");
+    pen.line(ax, ay, bx2, by, "#ff5a6a");
+    pen.line(ax + 1, ay, bx2 + 1, by, "#e8293f");
   }
-  if (cutT >= 0 && cutT < 0.6) art.sparkle(pen, (x0 + x1) / 2, (y0 + y1) / 2 + 6, "#ffffff", 3);
+  if (cutT >= 0 && cutT < 0.5) art.sparkle(pen, x0 + (x1 - x0) / 2 - 10, y0 + (y1 - y0) / 2, "#ffffff", 3);
 }
 
 function frame(now) {
   const t = now / 1000;
-  art.drawStage(pen, t);
-  const glow = ["read", "shuffle", "throwing"].includes(S.phase) ? 1 : S.phase === "idle" ? 0.25 : 0.5;
-  art.drawMatchmaker(pen, MM.x, MM.y, t, { talk: speech.talking, ballGlow: glow + 0.3 * Math.sin(t * 3), wave: S.phase === "cut" ? Math.abs(Math.sin(t * 6)) : 0 });
-  drawString(t, now);
+  // 版面動畫
+  lay.split += (lay.splitTo - lay.split) * 0.07;
+  if (Math.abs(lay.splitTo - lay.split) < 0.001) lay.split = lay.splitTo;
+  lay.curtain += Math.sign(lay.curtainTo - lay.curtain) * Math.min(Math.abs(lay.curtainTo - lay.curtain), 1 / 70);
+  const LX = Math.round(art.W * lay.split);
+  document.body.classList.toggle("settled", lay.split === PLAY_SPLIT && lay.curtain === 1);
 
   const ph = S.phase;
-  const front = ["pick", "confirm"].includes(ph) && S.cardIdx >= 0 && anim.flip && now - anim.flip.t0 > 500;
-  if ($("cardFront").hidden === front) $("cardFront").hidden = !front;
+  art.drawBackdrop(pen, 0, LX, t);
+  const opened = ph !== "idle" || lay.curtain > 0 || lay.split > IDLE_SPLIT + 0.01;
+  if (!opened) art.drawEmpty(pen, LX, art.W - LX);
+  else {
+    const glow = ["read", "shuffle", "throwing"].includes(ph) ? 1 : 0.55;
+    art.drawBooth(pen, LX, art.W - LX, t, { glow: glow + 0.25 * Math.sin(t * 3), spell: speech.talking || ph === "throwing" ? 1 : 0 });
+    art.drawCurtain(pen, LX, art.W - LX, lay.curtain, t);
+    if (lay.curtain > 0.6 || anim.cut) drawString(t, now, LX + (art.W - LX) / 2);
+  }
+  pen.rect(LX, 0, 1, art.H, art.PAL.goldD);
+
   if (["intro", "face", "seal", "read"].includes(ph)) {
     const hint = ph === "face" && S.part < PARTS.length ? PARTS.at(S.part).id : null;
-    const glowIds = ph === "read" ? faceList().filter((id) => topTags(faceList()).slice(0, 1).includes(FRAGMENT[id].tag)) : [];
-    drawFaceAt(face, S.face, FACE_AT.x, FACE_AT.y, FACE_AT.s, t, { hintPart: hint, glow: glowIds });
+    const top = topTags(faceList()).at(0);
+    const glowIds = ph === "read" ? faceList().filter((id) => FRAGMENT[id].tag === top) : [];
+    drawFaceAt(face, S.face, FACE_AT.x, FACE_AT.y, t, { hintPart: hint, glow: glowIds });
     if (anim.fly) {
       const u = Math.min(1, (now - anim.fly.t0) / 700);
       const e = 1 - (1 - u) ** 3;
       const to = regionCenter(anim.fly.part);
-      const x = 250 + (to.x - 250) * e;
-      const y = 230 + (to.y - 230) * e - Math.sin(u * Math.PI) * 30;
+      const x = MID + (to.x - MID) * e;
+      const y = art.H + 20 + (to.y - art.H - 20) * e - Math.sin(u * Math.PI) * 18;
       const tile = art.fragmentTile(anim.fly.id, t, false);
-      const s = 2 + (1 - e) * 1.5;
-      g.drawImage(tile, Math.round(x - (tile.width * s) / 2), Math.round(y - (tile.height * s) / 2), Math.round(tile.width * s), Math.round(tile.height * s));
+      const s = 1 + Math.round((1 - e) * 1);
+      g.drawImage(tile, Math.round(x - (tile.width * s) / 2), Math.round(y - (tile.height * s) / 2), tile.width * s, tile.height * s);
     }
     if (anim.flash) {
       const u = (now - anim.flash) / 600;
       if (u < 1) {
         g.globalAlpha = 1 - u;
-        pen.rect(0, 0, art.W, art.H, "#ffffff");
+        pen.rect(0, 0, PLAY_X, art.H, "#ffffff");
         g.globalAlpha = 1;
       }
     }
   } else if (ph === "shuffle") {
     anim.shuffle = Math.max(0, anim.shuffle - 0.01);
-    const speed = 0.4 + anim.shuffle * 6;
-    anim.spin = (anim.spin ?? 0) + speed / 60;
+    anim.spin = (anim.spin ?? 0) + (0.4 + anim.shuffle * 6) / 60;
     for (let k = 0; k < 7; k += 1) {
       const a = anim.spin + (k * Math.PI * 2) / 7;
-      art.drawCardBack(pen, 215 + Math.cos(a) * (60 - S.shuffle * 20), 60 + Math.sin(a) * 28, t, false);
+      art.drawCardBack(pen, MID - 20 + Math.cos(a) * (44 - S.shuffle * 16), 36 + Math.sin(a) * 18, t, false);
     }
-    pen.rect(190, 160, 110, 4, "#3a1d6e");
-    pen.rect(190, 160, Math.round(110 * S.shuffle), 4, "#f2c230");
+    pen.rect(MID - 50, 126, 100, 3, "#2a2030");
+    pen.rect(MID - 50, 126, Math.round(100 * S.shuffle), 3, art.PAL.gold);
   } else if (["pick", "confirm"].includes(ph)) {
     for (let i = 0; i < 3; i += 1) {
-      const x = 168 + i * 50, y = 64;
+      const x = CARD_X.at(i), y = 44;
       if (i === S.cardIdx && anim.flip) {
         const u = Math.min(1, (now - anim.flip.t0) / 500);
-        const w = Math.round(40 * Math.abs(Math.cos(u * Math.PI)));
         if (u < 0.5) {
           g.save();
           g.translate(x + 20, 0);
-          g.scale(Math.max(0.05, w / 40), 1);
+          g.scale(Math.max(0.05, Math.abs(Math.cos(u * Math.PI))), 1);
           art.drawCardBack(pen, -20, y, t, true);
           g.restore();
         }
         continue;
       }
       g.globalAlpha = S.cardRejected.includes(i) ? 0.3 : 1;
-      art.drawCardBack(pen, x, y + Math.round(Math.sin(t * 2 + i) * 2), t, false);
+      art.drawCardBack(pen, x, y + Math.round(Math.sin(t * 2 + i)), t, false);
       g.globalAlpha = 1;
     }
     if (S.cardIdx >= 0 && anim.flip && now - anim.flip.t0 > 500) {
-      art.drawCardFront(pen, 172, 30, 126, 124, TAG_COLOR[S.cards.at(S.cardIdx).tag]);
+      art.drawCardFront(pen, 12, 8, 136, 128, TAG_COLOR[S.cards.at(S.cardIdx).tag]);
     }
   } else if (["choose", "advice", "throw", "throwing"].includes(ph)) {
     const focus = ph === "throw" || ph === "throwing";
     S.cands.forEach((c, i) => {
-      const x = 126 + i * 76, y = 18;
       if (focus && i !== S.chosen) return;
-      const fx = focus ? 126 + 76 : x;
+      const fx = focus ? FRAME_X.at(1) : FRAME_X.at(i);
       g.globalAlpha = c.rejected ? 0.35 : 1;
-      art.drawPhotoFrame(pen, fx, y, 68, focus ? 70 : 150, i === S.chosen || (ph === "advice" && S.advice?.to === i));
-      drawFaceAt(face2, Object.fromEntries(c.d.face.map((id) => [FRAGMENT[id].part, id])), fx + 10, y + 7, 1, t, {});
+      art.drawPhotoFrame(pen, fx, 4, 50, focus ? 72 : 136, i === S.chosen || (ph === "advice" && S.advice?.to === i));
+      drawFaceAt(face2, Object.fromEntries(c.d.face.map((id) => [FRAGMENT[id].part, id])), fx + 1, 7, t, {});
       g.globalAlpha = 1;
     });
     if (focus) drawThrow(now, t);
-  } else if (["reveal", "cut", "bye"].includes(ph) && S.match) {
-    const mine = S.face;
+  } else if (["reveal", "bye"].includes(ph) && S.match) {
     const his = Object.fromEntries(S.match.face.map((id) => [FRAGMENT[id].part, id]));
-    drawFaceAt(face, mine, 140, 20, 2, t, { glow: S.match.same });
-    drawFaceAt(face2, his, 252, 20, 2, t, { glow: S.match.same });
-    art.heart(pen, 240, 70 + Math.round(Math.sin(t * 4) * 2), "#ff4d6d");
+    drawFaceAt(face, S.face, MID - 62, 12, t, { glow: S.match.same });
+    drawFaceAt(face2, his, MID + 14, 12, t, { glow: S.match.same });
+    art.heart(pen, MID - 2, 36 + Math.round(Math.sin(t * 4)), "#ff4d6d");
   }
 
-  if (ph === "idle") {
-    for (let k = 0; k < 3; k += 1) art.sparkle(pen, 200 + k * 60, 60 + Math.sin(t + k) * 10, "#ffe9a8", 1 + (Math.floor(t * 2 + k) % 2));
-  }
+  // 前面那個 overlay 什麼時候可以出現
+  const front = ["pick", "confirm"].includes(ph) && S.cardIdx >= 0 && anim.flip && now - anim.flip.t0 > 500;
+  if ($("cardFront").hidden === front) $("cardFront").hidden = !front;
 
   // 愛心粒子
   anim.hearts = anim.hearts.filter((h) => h.life > 0);
   for (const h of anim.hearts) {
-    h.x += h.vx / 60; h.y += h.vy / 60; h.vy += 1.5; h.life -= 1 / 90;
+    h.x += h.vx / 60; h.y += h.vy / 60; h.vy += 1.2; h.life -= 1 / 90;
     g.globalAlpha = Math.max(0, h.life);
     art.heart(pen, h.x, h.y, h.color);
   }
@@ -592,41 +616,30 @@ function frame(now) {
 }
 
 function drawThrow(now, t) {
+  const Y = 108;
   if (S.phase !== "throwing") {
-    [[BLOCK_X.at(0), 0], [BLOCK_X.at(1), 1]].forEach(([x, k]) => {
-      g.save();
-      g.translate(x, 140 + Math.round(Math.sin(t * 3 + k) * 3));
-      g.scale(2, 2);
-      art.drawBlock(pen, 0, 0, false, Math.sin(t * 2 + k) * 0.2);
-      g.restore();
-    });
+    BLOCK_X.forEach((x, k) => art.drawBlock(pen, x, Y + Math.round(Math.sin(t * 3 + k) * 2), false, Math.sin(t * 2 + k) * 0.2));
     return;
   }
   const el = (now - anim.throwAt) / 1000;
   const drop = (start, x, yes) => {
     const u = Math.max(0, Math.min(1, (el - start) / 1.1));
-    const bounce = u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u) * 26 : 0;
-    const y = u < 1 ? 20 + (150 - 20) * Math.min(1, u * 1.6) - bounce : 150;
+    const bounce = u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u) * 16 : 0;
+    const y = u < 1 ? 82 + (Y - 82) * Math.min(1, u * 1.6) - bounce : Y;
     const landed = u >= 1;
-    const flipFace = landed ? yes : Math.floor(el * 12) % 2 === 0;
-    const rot = landed ? 0 : el * 9;
-    g.save();
-    g.translate(x, y);
-    g.scale(2, 2);
-    art.drawBlock(pen, 0, 0, flipFace, rot);
-    g.restore();
+    art.drawBlock(pen, x, y, landed ? yes : Math.floor(el * 12) % 2 === 0, landed ? 0 : el * 9);
   };
   drop(0, BLOCK_X.at(0), anim.res.mine);
   if (el > 1.3) drop(1.3, BLOCK_X.at(1), anim.res.theirs);
 }
 
-// ───────── 版面縮放 ─────────
 // data-box="x,y,w,h"：用舞台的像素座標擺 HTML。
 for (const el of document.querySelectorAll("[data-box]")) {
   const [x, y, w, h] = el.dataset.box.split(",").map(Number);
   Object.assign(el.style, { left: `calc(var(--u) * ${x})`, top: `calc(var(--u) * ${y})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
 }
 
+// ───────── 版面縮放 ─────────
 function fit() {
   const wrap = $("wrap");
   const s = Math.min(innerWidth / art.W, innerHeight / art.H);

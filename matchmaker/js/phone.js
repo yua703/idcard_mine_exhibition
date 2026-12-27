@@ -50,7 +50,7 @@ function render() {
 
   if (v === "wait") {
     const intro = S.phase === "intro";
-    $("waitTitle").textContent = S.phase === "read" ? "媒婆正在看你的臉……" : intro ? "媒婆在看你" : "請看電視";
+    $("waitTitle").textContent = S.phase === "read" ? "媒婆正在看你的臉……" : S.phase === "opening" ? "布幕拉開了……" : intro ? "媒婆在看你" : "請看電視";
     $("waitText").textContent = intro && S.ready ? "準備好了，就把你的心交出來。" : "注意聽媒婆說話";
     $("startBtn").hidden = !(intro && S.ready);
   }

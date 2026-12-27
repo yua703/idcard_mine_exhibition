@@ -9,17 +9,16 @@
 </head>
 <body data-phase="idle">
   <div id="wrap">
-    <canvas id="stage" width="384" height="216"></canvas>
+    <canvas id="stage" width="256" height="144"></canvas>
     <div id="ui">
-      <div class="sign" data-box="132,0,120,10">第18組 命定媒合所</div>
-
-      <section id="idle" data-box="226,30,132,134">
+      <!-- 等待中：左邊 QR code（右邊先空著） -->
+      <section id="idle" data-box="7,14,73,116">
         <div id="qr"></div>
-        <p class="qr-tip">手機掃描，讓媒婆幫你<br>找到命中注定的設計師</p>
+        <p class="qr-tip">掃描 QR code<br>讓媒婆幫你找到<br>命中注定的設計師</p>
         <p class="room">房號 <b id="roomCode"></b>　<a id="phoneLink" target="_blank" rel="noopener">手機網址</a></p>
       </section>
 
-      <section id="cardFront" data-box="172,30,126,124" hidden>
+      <section id="cardFront" data-box="12,8,136,128" hidden>
         <p class="star" id="cardStar"></p>
         <p class="lbl">你的運勢</p>
         <p class="fortune" id="cardFortune"></p>
@@ -30,27 +29,26 @@
       </section>
 
       <section id="cands" hidden>
-        <article class="cand" id="cand0" data-box="126,18,68,150"><b class="no">第一位</b><p class="intro"></p><p class="poem"></p></article>
-        <article class="cand" id="cand1" data-box="202,18,68,150"><b class="no">第二位</b><p class="intro"></p><p class="poem"></p></article>
-        <article class="cand" id="cand2" data-box="278,18,68,150"><b class="no">第三位</b><p class="intro"></p><p class="poem"></p></article>
+        <article class="cand" id="cand0" data-box="3,4,50,136"><b class="no">第一位</b><p class="intro"></p><p class="poem"></p></article>
+        <article class="cand" id="cand1" data-box="55,4,50,136"><b class="no">第二位</b><p class="intro"></p><p class="poem"></p></article>
+        <article class="cand" id="cand2" data-box="107,4,50,136"><b class="no">第三位</b><p class="intro"></p><p class="poem"></p></article>
       </section>
 
       <section id="blocks" hidden>
-        <b class="who" data-box="177,164,30,10">你</b>
-        <b class="who" data-box="271,164,30,10">他</b>
-        <p id="resText" data-box="174,96,130,26"></p>
+        <b class="who" data-box="31,118,30,9">你</b>
+        <b class="who" data-box="99,118,30,9">他</b>
+        <p id="resText" data-box="20,80,120,18"></p>
       </section>
 
       <section id="reveal" hidden>
-        <b class="plate" data-box="140,136,96,14">你的心中面相</b>
-        <b class="plate big" id="revealName" data-box="252,136,96,14"></b>
-        <p class="wish" id="revealWish" data-box="140,152,208,12"></p>
+        <b class="plate" data-box="14,72,56,10">你的心中面相</b>
+        <b class="plate big" id="revealName" data-box="90,72,56,10"></b>
+        <p class="wish" id="revealWish" data-box="6,88,148,10"></p>
       </section>
 
-      <div id="line" data-box="112,178,264,34">
+      <div id="line" data-box="170,100,83,41">
         <b class="who">媒婆</b>
         <p id="lineText"></p>
-        <ol id="steps"><li>拼面相</li><li>抽牌</li><li>選人</li><li>擲筊</li><li>揭曉</li></ol>
       </div>
     </div>
   </div>
