@@ -308,50 +308,64 @@ function candle(p, x, y, h, t, k) {
  */
 export const BOOTH = { ballY: 64, tableY: 88 };
 
-export function drawBooth(p, ox, w, t, { glow = 0.5, spell = 0 } = {}) {
+/** only：只畫其中幾層（匯出圖檔用），例如 ["ball"]。不給就全部畫。 */
+export const BOOTH_LAYERS = ["bg", "table", "candleL", "candleR", "stand", "ball", "handUp", "handDown"];
+
+export function drawBooth(p, ox, w, t, { glow = 0.5, spell = 0, only = null } = {}) {
+  const on = (k) => !only || only.includes(k);
   const cx = ox + w / 2;
   const { ballY, tableY } = BOOTH;
-  p.rect(ox, 0, w, H, "#120c10");
-  // 背後的光暈
-  p.g.globalAlpha = 0.25 + glow * 0.2;
-  p.disc(cx, ballY - 8, 34, "#3a1818");
-  p.g.globalAlpha = 1;
-  // 紅桌巾
-  p.rect(ox, tableY, w, H - tableY, PAL.red);
-  for (let x = ox; x < ox + w; x += 6) {
-    p.rect(x, tableY, 1, H - tableY, PAL.redD);
-    p.px(x + 3, tableY + 1 + ((x * 7) % 5), PAL.redL);
+  if (on("bg")) {
+    p.rect(ox, 0, w, H, "#120c10");
+    // 背後的光暈
+    p.g.globalAlpha = 0.25 + glow * 0.2;
+    p.disc(cx, ballY - 8, 34, "#3a1818");
+    p.g.globalAlpha = 1;
   }
-  p.rect(ox, tableY - 1, w, 1, PAL.redL);
+  if (on("table")) {
+    // 紅桌巾
+    p.rect(ox, tableY, w, H - tableY, PAL.red);
+    for (let x = ox; x < ox + w; x += 6) {
+      p.rect(x, tableY, 1, H - tableY, PAL.redD);
+      p.px(x + 3, tableY + 1 + ((x * 7) % 5), PAL.redL);
+    }
+    p.rect(ox, tableY - 1, w, 1, PAL.redL);
+  }
   // 蠟燭（底座踩在桌上）
-  candle(p, ox + 11, tableY - 40, 23, t, 0);
-  candle(p, ox + w - 12, tableY - 36, 19, t, 2);
-  // 水晶球座
-  p.rect(cx - 13, ballY + 18, 27, 6, "#1d1a20");
-  p.rect(cx - 13, ballY + 18, 27, 1, PAL.brass);
-  p.rect(cx - 15, ballY + 24, 31, 2, PAL.brassD);
-  drawBall(p, cx, ballY, t, glow);
-  // 上面那隻手：從左上伸過來，手指往下罩住球
+  if (on("candleL")) candle(p, ox + 11, tableY - 40, 23, t, 0);
+  if (on("candleR")) candle(p, ox + w - 12, tableY - 36, 19, t, 2);
+  if (on("stand")) {
+    // 水晶球座
+    p.rect(cx - 13, ballY + 18, 27, 6, "#1d1a20");
+    p.rect(cx - 13, ballY + 18, 27, 1, PAL.brass);
+    p.rect(cx - 15, ballY + 24, 31, 2, PAL.brassD);
+  }
+  if (on("ball")) drawBall(p, cx, ballY, t, glow);
   const s = Math.sin(t * 2.2) * (0.6 + spell * 1.4);
-  const uy = ballY - 34;
-  p.rect(ox, uy - 8, 16, 14, "#2a1a1e");
-  p.rect(ox, uy - 8, 16, 2, PAL.red);
-  p.oval(ox + 22, uy + 10, 9, 6, PAL.skin);
-  p.oval(ox + 22, uy + 12, 8, 3, PAL.skinD);
-  finger(p, ox + 26, uy + 12, ox + 31 + s, uy + 24, "gem");
-  finger(p, ox + 29, uy + 10, ox + 37 + s, uy + 20, null);
-  finger(p, ox + 30, uy + 7, ox + 41 + s, uy + 15, null);
-  finger(p, ox + 20, uy + 14, ox + 23, uy + 25 + s, "band");
-  // 下面那隻手：從右邊伸過來，手指往左搭在球前
-  const ly = ballY - 4;
-  p.rect(ox + w - 14, ly - 4, 14, 14, "#2a1a1e");
-  p.rect(ox + w - 14, ly - 4, 2, 14, PAL.red);
-  p.oval(ox + w - 22, ly + 6, 9, 6, PAL.skin);
-  p.oval(ox + w - 22, ly + 8, 8, 3, PAL.skinD);
-  finger(p, ox + w - 28, ly + 3, ox + w - 41 - s, ly - 2, "gem");
-  finger(p, ox + w - 29, ly + 6, ox + w - 44 - s, ly + 5, "band");
-  finger(p, ox + w - 28, ly + 9, ox + w - 42 - s, ly + 12, null);
-  finger(p, ox + w - 24, ly + 11, ox + w - 34, ly + 17 - s, null);
+  if (on("handUp")) {
+    // 上面那隻手：從左上伸過來，手指往下罩住球
+    const uy = ballY - 34;
+    p.rect(ox, uy - 8, 16, 14, "#2a1a1e");
+    p.rect(ox, uy - 8, 16, 2, PAL.red);
+    p.oval(ox + 22, uy + 10, 9, 6, PAL.skin);
+    p.oval(ox + 22, uy + 12, 8, 3, PAL.skinD);
+    finger(p, ox + 26, uy + 12, ox + 31 + s, uy + 24, "gem");
+    finger(p, ox + 29, uy + 10, ox + 37 + s, uy + 20, null);
+    finger(p, ox + 30, uy + 7, ox + 41 + s, uy + 15, null);
+    finger(p, ox + 20, uy + 14, ox + 23, uy + 25 + s, "band");
+  }
+  if (on("handDown")) {
+    // 下面那隻手：從右邊伸過來，手指往左搭在球前
+    const ly = ballY - 4;
+    p.rect(ox + w - 14, ly - 4, 14, 14, "#2a1a1e");
+    p.rect(ox + w - 14, ly - 4, 2, 14, PAL.red);
+    p.oval(ox + w - 22, ly + 6, 9, 6, PAL.skin);
+    p.oval(ox + w - 22, ly + 8, 8, 3, PAL.skinD);
+    finger(p, ox + w - 28, ly + 3, ox + w - 41 - s, ly - 2, "gem");
+    finger(p, ox + w - 29, ly + 6, ox + w - 44 - s, ly + 5, "band");
+    finger(p, ox + w - 28, ly + 9, ox + w - 42 - s, ly + 12, null);
+    finger(p, ox + w - 24, ly + 11, ox + w - 34, ly + 17 - s, null);
+  }
 }
 
 export function drawBall(p, cx, cy, t, glow = 0) {
@@ -549,7 +563,7 @@ export function drawFaceLeading(p, ox, oy) {
 // ───────── 剪紅線（全螢幕特寫） ─────────
 const ROPE_Y = 70, ROPE_R = 9;
 
-function rope(p, x0, x1, phase) {
+export function rope(p, x0, x1, phase) {
   for (let x = Math.round(x0); x <= Math.round(x1); x += 1) {
     for (let dy = -ROPE_R; dy <= ROPE_R; dy += 1) {
       const y = ROPE_Y + dy + Math.round(Math.sin(x * 0.05 + phase) * 1.5);
@@ -564,7 +578,7 @@ function rope(p, x0, x1, phase) {
 }
 
 /** 斷口：散開的纖維，末端像伸出去的手。dir：-1 往左的那段、1 往右的那段。 */
-function frayed(p, x, dir, reach, t) {
+export function frayed(p, x, dir, reach, t) {
   for (let k = 0; k < 5; k += 1) {
     const oy = (k - 2) * 4;
     const len = 8 + reach * (10 + (k % 3) * 5);
@@ -582,7 +596,7 @@ function frayed(p, x, dir, reach, t) {
   }
 }
 
-function scissors(p, x, y, open) {
+export function scissors(p, x, y, open) {
   const g = p.g;
   g.save();
   g.translate(Math.round(x), Math.round(y));
