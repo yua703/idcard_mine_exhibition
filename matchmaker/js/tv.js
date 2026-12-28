@@ -4,8 +4,13 @@
  * 隱藏按鍵（給工作人員）：
  *   空白鍵（或 Enter）：播全螢幕剪紅線動畫，然後回到 QR code，換下一位觀眾
  *   D：顯示／隱藏除錯資訊　F：全螢幕
+ *
+ * 測試用快捷鍵（不用手機也能看每一幕）：
+ *   N：替手機做下一個動作（一步一步看）
+ *   1 開場　2 拼面相　3 洗牌　4 抽牌　5 看牌提問　6 選人　7 擲筊　8 揭曉
+ *   （數字鍵會快轉到那一幕，然後停下來，用 N 或手機繼續）
  */
-import { PARTS, FRAGMENT, CARD, TAG_COLOR, TRAIT_WORD, TRAIT_READ, CAND_INTRO, num } from "./data.js";
+import { PARTS, FRAGMENTS, FRAGMENT, CARD, TAG_COLOR, TRAIT_WORD, TRAIT_READ, CAND_INTRO, num } from "./data.js";
 import { counts, topTags, dealCards, pickCandidates, throwBlocks, rejectLine, reasons } from "./match.js";
 import { Pen } from "./pixel.js";
 import * as art from "./art.js";
@@ -103,8 +108,10 @@ const speech = { text: "", shown: 0, talking: false };
 function cancelled(t) {
   if (t !== tok) throw new Error("cancelled");
 }
+// SPEED：快轉時把所有等待縮短（快捷鍵跳幕用）
+let SPEED = 1;
 const sleep = (ms, t = tok) =>
-  new Promise((res, rej) => setTimeout(() => (t === tok ? res() : rej(new Error("cancelled"))), ms));
+  new Promise((res, rej) => setTimeout(() => (t === tok ? res() : rej(new Error("cancelled"))), ms * SPEED));
 
 let sayId = 0;
 async function say(text, hold = 1400) {
@@ -386,7 +393,64 @@ addEventListener("keydown", (e) => {
     run(closeAndReset);
   } else if (e.key === "d" || e.key === "D") document.body.classList.toggle("debug");
   else if (e.key === "f" || e.key === "F") document.documentElement.requestFullscreen?.();
+  else if (e.key === "n" || e.key === "N") {
+    if (!closing && !jumping) fakeStep() || toast("媒婆說話中，等一下再按");
+  } else if (JUMP[e.key]) jumpTo(JUMP[e.key]);
 });
+
+// ───────── 測試用：假裝手機 ─────────
+const ORDER = ["idle", "opening", "intro", "face", "seal", "read", "shuffle", "pick", "confirm", "choose", "advice", "throw", "throwing", "reveal"];
+const JUMP = { 1: ["intro", "開場"], 2: ["face", "拼面相"], 3: ["shuffle", "洗牌"], 4: ["pick", "抽牌"], 5: ["confirm", "看牌提問"], 6: ["choose", "選人"], 7: ["throw", "擲筊"], 8: ["reveal", "揭曉"] };
+const fake = (a, extra = {}) => onMessage({ type: "act", a, ...extra });
+
+/** 替手機做目前這一幕的下一個動作。做了就回傳 true。 */
+function fakeStep() {
+  if (S.phase === "idle") return onMessage({ type: "hello" }), true;
+  if (S.busy) return false;
+  const ph = S.phase;
+  if (ph === "intro" && S.ready) fake("start");
+  else if (ph === "face") {
+    const part = PARTS.at(S.part);
+    const opts = FRAGMENTS.filter((f) => f.part === part.id);
+    fake("place", { part: S.part, id: opts.at(Math.floor(Math.random() * opts.length)).id });
+  } else if (ph === "seal") fake("seal");
+  else if (ph === "shuffle") fake("shuffle", { d: 400 });
+  else if (ph === "pick") fake("pick", { i: [0, 1, 2].find((i) => !S.cardRejected.includes(i)) });
+  else if (ph === "confirm") fake("confirm", { k: 0 });
+  else if (ph === "choose") fake("choose", { i: S.cands.findIndex((c) => !c.rejected) });
+  else if (ph === "advice") fake("advice", { keep: true });
+  else if (ph === "throw") fake("throw");
+  else return false;
+  return true;
+}
+
+let jumping = false;
+async function jumpTo([target, label]) {
+  if (jumping || closing) return;
+  jumping = true;
+  toast("快轉到：" + label);
+  if (ORDER.indexOf(S.phase) >= ORDER.indexOf(target) || S.phase === "bye") reset();
+  SPEED = 0.05;
+  const until = Date.now() + 30000;
+  while (S.phase !== target && Date.now() < until) {
+    if (S.phase === "reveal") break;
+    fakeStep();
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  // 停在那一幕：等媒婆把這幕的話用正常速度說完
+  SPEED = 1;
+  jumping = false;
+  toast(label);
+}
+
+let toastT = 0;
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.add("on");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove("on"), 1600);
+}
 
 // 太久沒動作就自動收攤（揭曉之後不算）。
 setInterval(() => {
