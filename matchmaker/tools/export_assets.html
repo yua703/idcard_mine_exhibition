@@ -92,5 +92,27 @@ still("33_水晶球_底座紅布_發光版", BW, BH, layer("stand_glow"));
 movie("34_水晶球_發光冒煙", 78, 128, 4.8, (p, t) => ballFx(p, t, t, -10, 0));
 movie("36_水晶球_發光_沒有煙", 78, 128, 4.8, (p, t) => ballFx(p, t, t, -10, 0, false));
 movie("35_水晶球_一般_循環", 78, 128, 2 * Math.PI, (p, t) => ballFx(p, t, -1, -10, 0));
+
+// 完整的媒婆呼吸（底圖＋蠟燭＋水晶球＋雙手），3.4 秒剛好一輪，可以無縫循環
+movie("37_媒婆_完整_呼吸_循環", 97, 146, 3.4, (p, t) => {
+  const g = p.g, P = 3.4, ph = (lag) => Math.round((1 - Math.cos(((t - lag) * Math.PI * 2) / P)) / 2);
+  g.drawImage(IM.noball_nocandle, 0, 0);
+  const b = Math.round(((1 - Math.cos((t * Math.PI * 2) / P)) / 2) * 2);
+  if (b > 0) g.drawImage(IM.noball_nocandle, 0, 0, 97, 46, 0, b, 97, 46);
+  // 蠟燭和燭火
+  g.drawImage(IM.candle_l, 0, 0); g.drawImage(IM.candle_r, 0, 0);
+  [[12, 85, 0], [85, 89, 2]].forEach(([fx, fy, k]) => {
+    const s = Math.floor((t / P) * 24 + k) % 4;
+    if (s === 1) p.px(fx, fy - 1, "#ffcf6b");
+    if (s === 2) { p.px(fx, fy - 1, "#ffcf6b"); p.px(fx, fy - 2, "#fff4cf"); }
+    if (s === 3) p.px(fx + (k ? 1 : -1), fy, "#ffcf6b");
+  });
+  // 水晶球（光點轉一圈剛好 3.4 秒）
+  g.drawImage(IM.halo, 0, 0); g.drawImage(IM.orb, 0, 0); g.drawImage(IM.stand, 0, 0);
+  for (let k = 0; k < 10; k++) { const a = (t / P) * Math.PI * 2 + k * 0.63, r = 3 + (k % 5) * 2.6; p.px(48.5 + Math.cos(a) * r, 76 + Math.sin(a) * r * 0.8, k % 3 ? "#fff0d0" : "#ffe08a"); }
+  // 雙手：比頭慢半拍、只動 1 格，左右手錯開
+  g.drawImage(IM.hand_l, 0, ph(0.8));
+  g.drawImage(IM.hand_r, 0, ph(1.4));
+});
 window.__out = out;
 </script></body>
