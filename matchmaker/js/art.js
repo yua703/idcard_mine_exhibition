@@ -752,59 +752,46 @@ const hash = (n) => {
   return x - Math.floor(x);
 };
 /**
- * 煙：照手繪圖裡那條煙的畫法（紫色邊、米白色芯，約 3 格寬），由程式一路生出來。
- * 從水晶球頂端不斷冒出、彎彎地往上飄；越往上越散：
- * 3 格寬 → 2 格 → 1 格 → 散成零星的像素點 → 不見（不用透明度）。
+ * 煙：一條煙從水晶球頂端冒出來。剛冒出來很細，越往上越粗、彎得越大（S 形），
+ * 上面散開成一片；邊緣先變成顆粒狀的小點，再一點一點不見（不用透明度）。
+ * 顏色照手繪圖：紫色邊、米白色芯。
  */
-const RIBBONS = [
-  { x: 6, from: 0.25, to: 1.9, dir: 1, seed: 0 },
-  { x: -6, from: 0.6, to: 2.1, dir: -1, seed: 5 }
-];
-const SMOKE_EDGE = "#c546de", SMOKE_HI = "#ff5cff", SMOKE_CORE = "#f2dcb6", SMOKE_MID = "#f0a8e8";
-const RISE = 15, LIFE = 2.5, EMIT = 1 / 30;
-
-function ribbonPts(rb, ox, a) {
-  const pts = [];
-  for (let te = rb.from; te <= Math.min(a, rb.to); te += EMIT) {
-    const age = a - te;
-    if (age > LIFE) continue;
-    const h = age * RISE;
-    const x = ox + BALL_C.x + rb.x + rb.dir * h * 0.3 + Math.sin(te * 5 + rb.seed + age * 2.2) * Math.min(4, 1 + h * 0.18);
-    const y = BALL_C.y - 20 - h;
-    pts.push({ x, y, d: age / LIFE, i: Math.round(te * 30) });
-  }
-  return pts;
-}
+const SMOKE = { from: 0.25, to: 2.3, rise: 16, life: 2.7, emit: 1 / 40 };
+const SMOKE_EDGE = "#c546de", SMOKE_HI = "#ff5cff", SMOKE_CORE = "#f2dcb6", SMOKE_MID = "#f0b8e0";
+const phash = (x, y, k) => hash(x * 12.9898 + y * 78.233 + k * 37.719);
 
 function drawWisps(p, ox, a) {
-  const tick = Math.floor(a * 8); // 散開的點每 1/8 秒換一次位置
-  for (const rb of RIBBONS) {
-    const pts = ribbonPts(rb, ox, a);
-    for (let k = 1; k < pts.length; k += 1) {
-      const q = pts.at(k - 1), c = pts.at(k);
-      const dx = c.x - q.x, dy = c.y - q.y, len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      const d = c.d;
-      if (d < 0.22) {
-        // 剛冒出來：4 格寬（邊、芯、芯、邊）
-        p.line(q.x - nx, q.y - ny, c.x - nx, c.y - ny, SMOKE_EDGE);
-        p.line(q.x, q.y, c.x, c.y, SMOKE_CORE);
-        p.line(q.x + nx, q.y + ny, c.x + nx, c.y + ny, SMOKE_CORE);
-        p.line(q.x + 2 * nx, q.y + 2 * ny, c.x + 2 * nx, c.y + 2 * ny, (c.i + rb.seed) % 9 === 0 ? SMOKE_HI : SMOKE_EDGE);
-      } else if (d < 0.45) {
-        p.line(q.x - nx, q.y - ny, c.x - nx, c.y - ny, SMOKE_EDGE);
-        p.line(q.x + nx, q.y + ny, c.x + nx, c.y + ny, (c.i + rb.seed) % 9 === 0 ? SMOKE_HI : SMOKE_EDGE);
-        p.line(q.x, q.y, c.x, c.y, SMOKE_CORE);
-      } else if (d < 0.65) {
-        p.line(q.x + nx, q.y + ny, c.x + nx, c.y + ny, SMOKE_EDGE);
-        p.line(q.x, q.y, c.x, c.y, SMOKE_MID);
-      } else if (d < 0.8) {
-        p.line(q.x, q.y, c.x, c.y, SMOKE_EDGE);
-      } else if (d < 1) {
-        // 散成零星的點，越上面越少
-        if (hash(c.i * 7 + tick + rb.seed) > (d - 0.8) / 0.2) {
-          const jx = Math.round((hash(c.i + tick * 3) - 0.5) * 4), jy = Math.round((hash(c.i * 3 + tick) - 0.5) * 3);
-          p.px(c.x + jx, c.y + jy, hash(c.i + tick) > 0.5 ? SMOKE_EDGE : SMOKE_HI);
+  const tick = Math.floor(a * 10); // 顆粒每 0.1 秒換一次，看起來在散
+  const pts = [];
+  for (let te = SMOKE.from; te <= Math.min(a, SMOKE.to); te += SMOKE.emit) {
+    const age = a - te;
+    if (age > SMOKE.life) continue;
+    const h = age * SMOKE.rise;
+    const amp = 0.5 + h * 0.42; // 越高彎得越大
+    const x = ox + BALL_C.x + 2 + Math.sin(te * 4.2 + 1.1 + age * 0.9) * amp;
+    const y = BALL_C.y - 20 - h;
+    const w = 0.2 + h * 0.055 + Math.max(0, Math.sin(te * 5.3)) * h * 0.035; // 越高越粗，偶爾鼓起來
+    pts.push({ x, y, w, d: age / SMOKE.life });
+  }
+  // 兩次蓋章：先畫紫色外框，再畫米白色的芯；每一格都檢查要不要散掉
+  for (const pass of [0, 1]) {
+    for (const q of pts) {
+      const R = q.w + (pass ? 0 : 1);
+      const r0 = Math.ceil(R);
+      for (let dy = -r0; dy <= r0; dy += 1) {
+        for (let dx = -r0; dx <= r0; dx += 1) {
+          const rr = Math.hypot(dx, dy);
+          if (rr > R + 0.3) continue;
+          const X = Math.round(q.x + dx), Y = Math.round(q.y + dy);
+          // 散掉：越上面（d 越大）、越靠邊，越容易變成空格
+          if (q.d > 0.45) {
+            const loss = (q.d - 0.45) / 0.55;
+            if (phash(X, Y, tick) < loss * (0.55 + 0.6 * (rr / (R + 0.5)))) continue;
+          }
+          let col;
+          if (pass === 0) col = phash(X, Y, 3) > 0.93 ? SMOKE_HI : SMOKE_EDGE;
+          else col = rr > q.w - 0.6 && q.w > 2.4 ? SMOKE_MID : SMOKE_CORE;
+          p.px(X, Y, col);
         }
       }
     }
