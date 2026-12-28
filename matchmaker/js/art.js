@@ -836,7 +836,7 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
   // 底圖
   dr(BIMG.noball);
   if (flare > 0) { g.globalAlpha = flare; dr(BIMG.noball_glow); g.globalAlpha = 1; }
-  // 呼吸：大約 3.4 秒一次，上半身慢慢往下沉 2 格再回來（0 → 1 → 2 → 1 → 0），手也跟著一起動
+  // 呼吸：大約 3.4 秒一次，頭和肩膀慢慢往下沉 2 格再回來（0 → 1 → 2 → 1 → 0）
   const breath = Math.round(((1 - Math.cos((t * Math.PI * 2) / 3.4)) / 2) * 2);
   if (breath > 0) {
     g.drawImage(BIMG.noball, 0, 0, 97, 46, ox, breath, 97, 46);
@@ -886,8 +886,13 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
   // 兩隻手：平常手指輕晃；抽牌時往兩側移過去捧著牌
   const e = ease(Math.min(1, card));
   const wig = Math.sin(t * 2.2) > 0 ? 1 : 0;
-  const lx = -3 * e, ly = 9 * e + (spell ? wig : 0) + breath;
-  const rx = 6 * e - (spell ? wig : 0), ry = -6 * e + breath;
+  // 手不跟頭一起動：各自慢半拍、只動 1 格；右手偶爾自己左右挪一格（像真人一樣不同步）
+  const bob = (lag, period) => Math.round((1 - Math.cos(((t - lag) * Math.PI * 2) / period)) / 2);
+  const handL = bob(0.8, 3.4);
+  const handR = bob(1.2, 3.7);
+  const driftR = Math.sin(t * 0.9 + 1.3) > 0.85 ? -1 : 0;
+  const lx = -3 * e, ly = 9 * e + (spell ? wig : 0) + handL;
+  const rx = 6 * e - (spell ? wig : 0) + driftR, ry = -6 * e + handR;
   dr(BIMG.hand_l, lx, ly);
   dr(BIMG.hand_r, rx, ry);
   if (flare > 0) {
