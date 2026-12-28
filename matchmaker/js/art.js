@@ -756,7 +756,7 @@ const hash = (n) => {
  * 上面散開成一片；最後碎成大小不一的碎片，一塊一塊不見（不用透明度）。
  * 顏色照手繪圖：紫色邊、米白色芯。
  */
-const SMOKE = { from: 0.25, to: 2.1, rise: 17, life: 2.3, emit: 1 / 40 };
+const SMOKE = { from: 0.25, to: 1.9, rise: 18, life: 2.0, emit: 1 / 40 };
 const SMOKE_EDGE = "#c546de", SMOKE_HI = "#ff5cff", SMOKE_CORE = "#f2dcb6", SMOKE_MID = "#f0b8e0";
 const phash = (x, y, k) => hash(x * 12.9898 + y * 78.233 + k * 37.719);
 
@@ -785,9 +785,10 @@ function drawWisps(p, ox, a) {
           // 散掉（參考真的煙）：擺到左邊、或飄得夠高就開始被撕開；外側先裂，
           // 碎成大小差很多的碎片（1、2、4、6 格），碎片往外飄、越縮越小，最後不見
           const left = Math.max(0, Math.min(1, (q.cx - q.x - 3) / 6));
-          const start = 0.62 - 0.32 * left;
+          const start = 0.72 - 0.25 * left;
+          if (q.d > start + 0.12) continue; // 碎掉的時間很短，碎完就直接不見
           if (q.d > start) {
-            const loss = Math.min(1, (q.d - start) / (0.95 - start));
+            const loss = (q.d - start) / 0.12;
             const r = phash(Math.floor(X / 6), Math.floor(Y / 6), 9);
             const cs = r < 0.3 ? 1 : r < 0.55 ? 2 : r < 0.8 ? 4 : 6;
             const cx = Math.floor(X / cs), cy = Math.floor(Y / cs);
