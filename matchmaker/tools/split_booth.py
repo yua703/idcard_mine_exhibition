@@ -20,6 +20,8 @@ mask={}
 for y in range(H):
     for x in range(W):
         r=region(x,y)
+        # 左手中指指甲尖下面那幾格淺色是水晶球的反光，不是手
+        if r=='L' and x>=37 and y>=64 and hx(n[x,y]) in ('#f2d0c8','#edbdb2'): continue
         if r and hx(n[x,y]) in HAND:
             # 右手區的 #612154 只算在球上（指甲），桌巾不算
             mask[(x,y)]=r
