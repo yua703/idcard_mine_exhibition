@@ -770,7 +770,7 @@ function drawWisps(p, ox, a) {
     const x = ox + BALL_C.x + 2 + Math.sin(te * 4.2 + 1.1 + age * 0.9) * amp;
     const y = BALL_C.y - 20 - h;
     const w = 0.2 + h * 0.055 + Math.max(0, Math.sin(te * 5.3)) * h * 0.035; // 越高越粗，偶爾鼓起來
-    pts.push({ x, y, w, d: age / SMOKE.life });
+    pts.push({ x, y, w, d: age / SMOKE.life, cx: ox + BALL_C.x + 2 });
   }
   // 兩次蓋章：先畫紫色外框，再畫米白色的芯；每一格都檢查要不要散掉
   for (const pass of [0, 1]) {
@@ -782,15 +782,22 @@ function drawWisps(p, ox, a) {
           const rr = Math.hypot(dx, dy);
           if (rr > R + 0.3) continue;
           let X = Math.round(q.x + dx), Y = Math.round(q.y + dy);
-          // 散掉：煙碎成大小不一的碎片（1～3 格一塊），一塊一塊不見，碎片會往外飄一點
-          if (q.d > 0.62) {
-            const loss = (q.d - 0.62) / 0.3;
-            const cs = 1 + Math.floor(phash(Math.floor(X / 3), Math.floor(Y / 3), 9) * 3);
+          // 散掉（參考真的煙）：擺到左邊、或飄得夠高就開始被撕開；外側先裂，
+          // 碎成大小差很多的碎片（1、2、4、6 格），碎片往外飄、越縮越小，最後不見
+          const left = Math.max(0, Math.min(1, (q.cx - q.x - 3) / 6));
+          const start = 0.62 - 0.32 * left;
+          if (q.d > start) {
+            const loss = Math.min(1, (q.d - start) / (0.95 - start));
+            const r = phash(Math.floor(X / 6), Math.floor(Y / 6), 9);
+            const cs = r < 0.3 ? 1 : r < 0.55 ? 2 : r < 0.8 ? 4 : 6;
             const cx = Math.floor(X / cs), cy = Math.floor(Y / cs);
-            const v = phash(cx, cy, cs);
-            if (v < loss * (0.75 + 0.35 * (rr / (R + 0.5)))) continue;
-            X += Math.round((phash(cx, cy, 21) - 0.5) * loss * 6);
-            Y -= Math.round(phash(cx, cy, 33) * loss * 3);
+            const edge = rr / (R + 0.5);
+            if (phash(cx, cy, cs) < loss * (0.5 + 0.7 * edge)) continue;
+            const keep = Math.max(1, Math.ceil(cs * (1 - loss * 0.75))); // 碎片越縮越小
+            if (X - cx * cs >= keep || Y - cy * cs >= keep) continue;
+            const out = dx === 0 ? (phash(cx, cy, 5) < 0.5 ? -1 : 1) : Math.sign(dx);
+            X += Math.round(out * loss * (2 + phash(cx, cy, 21) * 7));
+            Y -= Math.round(phash(cx, cy, 33) * loss * 4);
           }
           let col;
           if (pass === 0) col = phash(X, Y, 3) > 0.93 ? SMOKE_HI : SMOKE_EDGE;
