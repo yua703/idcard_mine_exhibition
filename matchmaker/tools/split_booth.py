@@ -73,7 +73,7 @@ clear_ball(baseG).save(out+'noball_glow.png')
 fl=[(x,y) for y in range(H) for x in range(W) if hx(n[x,y]) in ('#ffcf6b','#fff4cf')]
 print('mask',len(mask),'flame',fl)
 
-# ── 發光圖裡的粉紫色煙：拆成 4 塊，發光時程式讓它們往上飄、閃爍、消散 ──
+# ── 發光圖裡的粉紫色煙：從發光底圖擦掉（煙改成程式照同樣的畫法生出來） ──
 import colorsys
 gp=G.load()
 WISPS={'a':(64,0,75,21),'b':(84,50,97,62),'c':(0,68,10,82),'d':(14,9,24,22)}
@@ -88,7 +88,6 @@ for k,(x0,y0,x1,y1) in WISPS.items():
             cream=k=='a' and 65<=x<=70 and v>0.75 and s<0.4
             if magenta or cream:
                 wp[x,y]=gp[x,y]; wisp_px.add((x,y))
-    w.save(out+f'wisp_{k}.png')
 # 發光底圖把這些煙擦掉（換成一般版的顏色），免得和會動的煙重複
 ng=Image.open(out+'noball_glow.png').convert('RGBA'); ngp=ng.load()
 for (x,y) in wisp_px: ngp[x,y]=n[x,y]

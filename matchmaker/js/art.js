@@ -703,7 +703,7 @@ export function drawSilhouette(p, x, y, t = 0) {
 // images/booth/ 裡是從手繪圖拆出來的圖層：
 //   noball：底圖（拿掉手和水晶球）　ball：水晶球　hand_l / hand_r：兩隻手
 //   *_glow：發光版（偶爾閃一下）
-const BOOTH_FILES = ["noball", "noball_glow", "ball", "ball_glow", "hand_l", "hand_l_glow", "hand_r", "hand_r_glow", "wisp_a", "wisp_b", "wisp_c", "wisp_d"];
+const BOOTH_FILES = ["noball", "noball_glow", "ball", "ball_glow", "hand_l", "hand_l_glow", "hand_r", "hand_r_glow"];
 const BIMG = {};
 let boothLoaded = 0;
 if (typeof Image !== "undefined") {
@@ -737,7 +737,7 @@ function floatingCard(p, cx, cy, s, t) {
 
 // ───────── 水晶球發光（一段約 4 秒的效果） ─────────
 // 0～0.5 秒亮起來 → 停一下 → 慢慢退掉；同時煙從球頂往上飄、細碎的閃光一閃一閃。
-export const FLARE_LEN = 4.2;
+export const FLARE_LEN = 4.8;
 function flareLight(a) {
   // 分段亮暗（不做平滑漸變）：暗 → 1/3 → 2/3 → 全亮 → 2/3 → 1/3 → 暗
   if (a < 0 || a > FLARE_LEN) return 0;
@@ -752,31 +752,63 @@ const hash = (n) => {
   return x - Math.floor(x);
 };
 /**
- * 煙：用手繪發光圖裡的 4 塊粉紫色煙。發光時各自從下面一點的位置冒出來，
- * 一格一格往上飄、左右晃一格、偶爾閃一下，最後分三段變淡消失（不做平滑漸變，保持像素感）。
+ * 煙：照手繪圖裡那條煙的畫法（紫色邊、米白色芯，約 3 格寬），由程式一路生出來。
+ * 從水晶球頂端不斷冒出、彎彎地往上飄；越往上越散：
+ * 3 格寬 → 2 格 → 1 格 → 散成零星的像素點 → 不見（不用透明度）。
  */
-const WISPS = [
-  { k: "wisp_a", delay: 0.3, rise: 16 },
-  { k: "wisp_b", delay: 0.6, rise: 12 },
-  { k: "wisp_c", delay: 0.8, rise: 12 },
-  { k: "wisp_d", delay: 1.1, rise: 10 }
+const RIBBONS = [
+  { x: 6, from: 0.25, to: 1.9, dir: 1, seed: 0 },
+  { x: -6, from: 0.6, to: 2.1, dir: -1, seed: 5 }
 ];
+const SMOKE_EDGE = "#c546de", SMOKE_HI = "#ff5cff", SMOKE_CORE = "#f2dcb6", SMOKE_MID = "#f0a8e8";
+const RISE = 15, LIFE = 2.5, EMIT = 1 / 30;
+
+function ribbonPts(rb, ox, a) {
+  const pts = [];
+  for (let te = rb.from; te <= Math.min(a, rb.to); te += EMIT) {
+    const age = a - te;
+    if (age > LIFE) continue;
+    const h = age * RISE;
+    const x = ox + BALL_C.x + rb.x + rb.dir * h * 0.3 + Math.sin(te * 5 + rb.seed + age * 2.2) * Math.min(4, 1 + h * 0.18);
+    const y = BALL_C.y - 20 - h;
+    pts.push({ x, y, d: age / LIFE, i: Math.round(te * 30) });
+  }
+  return pts;
+}
 
 function drawWisps(p, ox, a) {
-  const g = p.g;
-  for (const [i, w] of WISPS.entries()) {
-    const age = a - w.delay;
-    const life = 2.6;
-    if (age <= 0 || age > life) continue;
-    const step = Math.floor(age / 0.13); // 每 0.13 秒動一格
-    const dy = w.rise - Math.min(step, w.rise * 2); // 從下面冒上來，再繼續往上飄
-    const dx = [0, 1, 0, -1].at((step + i) % 4);
-    if ((step + i) % 7 === 3) continue; // 偶爾閃一下（消失一格時間）
-    const u = age / life;
-    g.globalAlpha = u < 0.55 ? 1 : u < 0.75 ? 0.66 : u < 0.9 ? 0.33 : 0.15;
-    g.drawImage(BIMG[w.k], Math.round(ox + dx), Math.round(dy));
+  const tick = Math.floor(a * 8); // 散開的點每 1/8 秒換一次位置
+  for (const rb of RIBBONS) {
+    const pts = ribbonPts(rb, ox, a);
+    for (let k = 1; k < pts.length; k += 1) {
+      const q = pts.at(k - 1), c = pts.at(k);
+      const dx = c.x - q.x, dy = c.y - q.y, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const d = c.d;
+      if (d < 0.22) {
+        // 剛冒出來：4 格寬（邊、芯、芯、邊）
+        p.line(q.x - nx, q.y - ny, c.x - nx, c.y - ny, SMOKE_EDGE);
+        p.line(q.x, q.y, c.x, c.y, SMOKE_CORE);
+        p.line(q.x + nx, q.y + ny, c.x + nx, c.y + ny, SMOKE_CORE);
+        p.line(q.x + 2 * nx, q.y + 2 * ny, c.x + 2 * nx, c.y + 2 * ny, (c.i + rb.seed) % 9 === 0 ? SMOKE_HI : SMOKE_EDGE);
+      } else if (d < 0.45) {
+        p.line(q.x - nx, q.y - ny, c.x - nx, c.y - ny, SMOKE_EDGE);
+        p.line(q.x + nx, q.y + ny, c.x + nx, c.y + ny, (c.i + rb.seed) % 9 === 0 ? SMOKE_HI : SMOKE_EDGE);
+        p.line(q.x, q.y, c.x, c.y, SMOKE_CORE);
+      } else if (d < 0.65) {
+        p.line(q.x + nx, q.y + ny, c.x + nx, c.y + ny, SMOKE_EDGE);
+        p.line(q.x, q.y, c.x, c.y, SMOKE_MID);
+      } else if (d < 0.8) {
+        p.line(q.x, q.y, c.x, c.y, SMOKE_EDGE);
+      } else if (d < 1) {
+        // 散成零星的點，越上面越少
+        if (hash(c.i * 7 + tick + rb.seed) > (d - 0.8) / 0.2) {
+          const jx = Math.round((hash(c.i + tick * 3) - 0.5) * 4), jy = Math.round((hash(c.i * 3 + tick) - 0.5) * 3);
+          p.px(c.x + jx, c.y + jy, hash(c.i + tick) > 0.5 ? SMOKE_EDGE : SMOKE_HI);
+        }
+      }
+    }
   }
-  g.globalAlpha = 1;
 }
 
 function drawSparks(p, ox, a) {
