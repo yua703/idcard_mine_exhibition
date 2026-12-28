@@ -753,15 +753,14 @@ const hash = (n) => {
 };
 /**
  * 煙：一條煙從水晶球頂端冒出來。剛冒出來很細，越往上越粗、彎得越大（S 形），
- * 上面散開成一片；邊緣先變成顆粒狀的小點，再一點一點不見（不用透明度）。
+ * 上面散開成一片；最後碎成大小不一的碎片，一塊一塊不見（不用透明度）。
  * 顏色照手繪圖：紫色邊、米白色芯。
  */
-const SMOKE = { from: 0.25, to: 2.3, rise: 16, life: 2.7, emit: 1 / 40 };
+const SMOKE = { from: 0.25, to: 2.1, rise: 17, life: 2.3, emit: 1 / 40 };
 const SMOKE_EDGE = "#c546de", SMOKE_HI = "#ff5cff", SMOKE_CORE = "#f2dcb6", SMOKE_MID = "#f0b8e0";
 const phash = (x, y, k) => hash(x * 12.9898 + y * 78.233 + k * 37.719);
 
 function drawWisps(p, ox, a) {
-  const tick = Math.floor(a * 10); // 顆粒每 0.1 秒換一次，看起來在散
   const pts = [];
   for (let te = SMOKE.from; te <= Math.min(a, SMOKE.to); te += SMOKE.emit) {
     const age = a - te;
@@ -782,11 +781,16 @@ function drawWisps(p, ox, a) {
         for (let dx = -r0; dx <= r0; dx += 1) {
           const rr = Math.hypot(dx, dy);
           if (rr > R + 0.3) continue;
-          const X = Math.round(q.x + dx), Y = Math.round(q.y + dy);
-          // 散掉：越上面（d 越大）、越靠邊，越容易變成空格
-          if (q.d > 0.45) {
-            const loss = (q.d - 0.45) / 0.55;
-            if (phash(X, Y, tick) < loss * (0.55 + 0.6 * (rr / (R + 0.5)))) continue;
+          let X = Math.round(q.x + dx), Y = Math.round(q.y + dy);
+          // 散掉：煙碎成大小不一的碎片（1～3 格一塊），一塊一塊不見，碎片會往外飄一點
+          if (q.d > 0.62) {
+            const loss = (q.d - 0.62) / 0.3;
+            const cs = 1 + Math.floor(phash(Math.floor(X / 3), Math.floor(Y / 3), 9) * 3);
+            const cx = Math.floor(X / cs), cy = Math.floor(Y / cs);
+            const v = phash(cx, cy, cs);
+            if (v < loss * (0.75 + 0.35 * (rr / (R + 0.5)))) continue;
+            X += Math.round((phash(cx, cy, 21) - 0.5) * loss * 6);
+            Y -= Math.round(phash(cx, cy, 33) * loss * 3);
           }
           let col;
           if (pass === 0) col = phash(X, Y, 3) > 0.93 ? SMOKE_HI : SMOKE_EDGE;
