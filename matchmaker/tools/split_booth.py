@@ -93,3 +93,40 @@ ng=Image.open(out+'noball_glow.png').convert('RGBA'); ngp=ng.load()
 for (x,y) in wisp_px: ngp[x,y]=n[x,y]
 ng.save(out+'noball_glow.png')
 print('wisp pixels',len(wisp_px))
+
+# ── 蠟燭：從底圖拆出左右兩根（不含燭光後面的光暈），底圖另存一份擦掉蠟燭的 ──
+def is_purple(c):
+    r,g2,b=c[:3]; return b>g2+25 and r>g2+20
+def candle_mask(x_wax, x_hold):
+    m=set(); nb=Image.open(out+'noball.png').convert('RGBA'); p_=nb.load()
+    for y in range(80,134):
+        for x in range(x_hold[0],x_hold[1]+1):
+            c=p_[x,y]; lum=0.3*c[0]+0.59*c[1]+0.11*c[2]
+            if y<91:   # 火焰：只要亮的
+                if x_wax[0]<=x<=x_wax[1] and lum>150: m.add((x,y))
+            elif y<115:  # 燭身
+                if x_wax[0]<=x<=x_wax[1] and not is_purple(c) and (lum>90 or y<=92): m.add((x,y))
+            else:      # 燭台
+                if not is_purple(c) and lum>25: m.add((x,y))
+    return m
+CL=candle_mask((8,13),(5,17)); CR=candle_mask((82,89),(79,92))
+for name,mk in (('candle_l',CL),('candle_r',CR)):
+    for src,suf in ((out+'noball.png',''),(out+'noball_glow.png','_glow')):
+        s_=Image.open(src).convert('RGBA'); sp=s_.load()
+        o_=Image.new('RGBA',(W,H),(0,0,0,0)); op=o_.load()
+        for (x,y) in mk: op[x,y]=sp[x,y]
+        o_.save(out+name+suf+'.png')
+for src,dst in ((out+'noball.png',out+'noball_nocandle.png'),(out+'noball_glow.png',out+'noball_nocandle_glow.png')):
+    inpaint(Image.open(src).convert('RGBA'), CL|CR).save(dst)
+print('candles',len(CL),len(CR))
+# 燭光後面的光暈也一起擦掉（換成旁邊的背景色）
+for dst in (out+'noball_nocandle.png',out+'noball_nocandle_glow.png'):
+    im_=Image.open(dst).convert('RGBA'); ip=im_.load()
+    holes=set()
+    for (fx,fy) in ((11,88),(85,91)):
+        for y in range(fy-9,min(fy+9,96)):
+            for x in range(fx-9,fx+10):
+                if 0<=x<W and (x-fx)**2+(y-fy)**2<=81: holes.add((x,y))
+    bgc=ip[1,82]
+    for h in holes: ip[h]=bgc
+    im_.save(dst)

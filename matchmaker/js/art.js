@@ -429,7 +429,14 @@ export function drawCardFront(p, x, y, w, h, color) {
   p.rect(x + 3, y + 3, w - 6, 14, color);
 }
 
-/** 筊（約 34×16）。yes＝平面朝上（點頭），no＝圓面朝上。 */
+/** 擲筊結果的兩片筊面：聖筊＝一正一反、笑筊＝兩正、陰筊＝兩反（true＝正面／平面朝上）。 */
+export function blockFaces(res) {
+  if (res.holy) return [true, false];
+  if (res.mine || res.theirs) return [true, true];
+  return [false, false];
+}
+
+/** 筊（約 34×16）。yes＝正面（平面朝上），no＝反面（圓面朝上）。 */
 export function drawBlock(p, cx, cy, yes, angle = 0) {
   const g = p.g;
   g.save();
@@ -631,9 +638,11 @@ export function scissors(p, x, y, open) {
 }
 
 /** el：動畫開始後經過的秒數（全長約 3.4 秒）。 */
-export function drawCutScene(p, el, t) {
-  p.rect(0, 0, W, H, "#0b1430");
-  p.frame(8, 8, W - 16, H - 16, "#c81e34");
+export function drawCutScene(p, el, t, { bg = true } = {}) {
+  if (bg) {
+    p.rect(0, 0, W, H, "#0b1430");
+    p.frame(8, 8, W - 16, H - 16, "#c81e34");
+  }
   const cutX = 128;
   const snap = 1.4;
   if (el < snap) {
@@ -652,7 +661,7 @@ export function drawCutScene(p, el, t) {
     rope(p, cutX + gap, W, t + 1);
     frayed(p, cutX - gap, 1, e, t);
     frayed(p, cutX + gap, -1, e, t);
-    if (el < snap + 0.25) {
+    if (bg && el < snap + 0.25) {
       p.g.globalAlpha = 1 - (el - snap) / 0.25;
       p.rect(0, 0, W, H, "#ffffff");
       p.g.globalAlpha = 1;
@@ -662,7 +671,7 @@ export function drawCutScene(p, el, t) {
     scissors(p, sx, sy, 0);
     p.g.globalAlpha = 1;
   }
-  if (el > 3.0) {
+  if (bg && el > 3.0) {
     p.g.globalAlpha = Math.min(1, (el - 3.0) / 0.4);
     p.rect(0, 0, W, H, "#110d14");
     p.g.globalAlpha = 1;
@@ -682,7 +691,7 @@ export function drawTrigram(p, cx, y, lines, color = "#2a1646") {
 }
 
 /** 候選人的剪影：三位長得一模一樣，看不出是誰。 */
-export function drawSilhouette(p, x, y, t = 0) {
+export function drawSilhouette(p, x, y, t = 0, { mark = true } = {}) {
   const cx = x + 18;
   p.g.save();
   p.g.beginPath();
@@ -693,6 +702,7 @@ export function drawSilhouette(p, x, y, t = 0) {
   p.oval(cx, y + 38, 15, 10, "#120e24");
   p.oval(cx, y + 14, 8, 10, "#120e24");
   p.g.restore();
+  if (!mark) return;
   // 一個問號
   const on = Math.floor(t * 2) % 2 === 0;
   const q = ["0110", "1001", "0010", "0100", "0000", "0100"];
@@ -738,7 +748,7 @@ function floatingCard(p, cx, cy, s, t) {
 // ───────── 水晶球發光（一段約 4 秒的效果） ─────────
 // 0～0.5 秒亮起來 → 停一下 → 慢慢退掉；同時煙從球頂往上飄、細碎的閃光一閃一閃。
 export const FLARE_LEN = 4.8;
-function flareLight(a) {
+export function flareLight(a) {
   // 分段亮暗（不做平滑漸變）：暗 → 1/3 → 2/3 → 全亮 → 2/3 → 1/3 → 暗
   if (a < 0 || a > FLARE_LEN) return 0;
   let v = 0;
@@ -760,7 +770,7 @@ const SMOKE = { from: 0.25, to: 1.9, rise: 18, life: 2.0, emit: 1 / 40 };
 const SMOKE_EDGE = "#c546de", SMOKE_HI = "#ff5cff", SMOKE_CORE = "#f2dcb6", SMOKE_MID = "#f0b8e0";
 const phash = (x, y, k) => hash(x * 12.9898 + y * 78.233 + k * 37.719);
 
-function drawWisps(p, ox, a) {
+export function drawWisps(p, ox, a) {
   const pts = [];
   for (let te = SMOKE.from; te <= Math.min(a, SMOKE.to); te += SMOKE.emit) {
     const age = a - te;
@@ -810,7 +820,7 @@ function drawWisps(p, ox, a) {
   }
 }
 
-function drawSparks(p, ox, a) {
+export function drawSparks(p, ox, a) {
   for (let j = 0; j < 18; j += 1) {
     const age = a - (0.7 + j * 0.15);
     if (age <= 0 || age > 0.4) continue;
@@ -915,4 +925,14 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
     g.globalAlpha = 1;
   }
   g.restore();
+}
+
+/** 像素問號（9×13），有深色外框。 */
+export function drawQuestion(p, x, y, color = "#c58ae0", edge = "#120e24") {
+  const rows = ["001111100", "011111110", "111000111", "110000011", "000000111", "000001110", "000011100", "000111000", "000110000", "000110000", "000000000", "000110000", "000110000"];
+  rows.forEach((row, j) => [...row].forEach((b, i) => {
+    if (b !== "1") return;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p.px(x + i + dx, y + j + dy, edge);
+  }));
+  rows.forEach((row, j) => [...row].forEach((b, i) => b === "1" && p.px(x + i, y + j, color)));
 }

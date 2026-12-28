@@ -365,7 +365,8 @@ async function doThrow() {
     await say("聖筊！成了！", 900);
     return reveal(c, res);
   }
-  const label = res.mine ? "你有意，他無心" : res.theirs ? "他有意，你無心" : "笑筊";
+  // 筊杯：聖筊＝一正一反（雙方都願意）；笑筊＝兩正（只有一方有意）；陰筊＝兩反（都不是彼此要的人）
+  const label = res.mine ? "笑筊・你有意，他無心" : res.theirs ? "笑筊・他有意，你無心" : "陰筊";
   set({ resText: label });
   await say(rejectLine(c, S.wish, res), 1200);
   await say("別灰心，在場也許有更適合你的人。再選一次。", 400);
@@ -722,8 +723,9 @@ function drawThrow(now, t) {
     const landed = u >= 1;
     art.drawBlock(pen, x, y, landed ? yes : Math.floor(el * 12) % 2 === 0, landed ? 0 : el * 9);
   };
-  drop(0, BLOCK_X.at(0), anim.res.mine);
-  if (el > 1.3) drop(1.3, BLOCK_X.at(1), anim.res.theirs);
+  const [fa, fb] = art.blockFaces(anim.res);
+  drop(0, BLOCK_X.at(0), fa);
+  if (el > 1.3) drop(1.3, BLOCK_X.at(1), fb);
 }
 
 // data-box="x,y,w,h"：用舞台的像素座標擺 HTML。
