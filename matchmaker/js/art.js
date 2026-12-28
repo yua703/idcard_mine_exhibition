@@ -703,7 +703,7 @@ export function drawSilhouette(p, x, y, t = 0) {
 // images/booth/ 裡是從手繪圖拆出來的圖層：
 //   noball：底圖（拿掉手和水晶球）　ball：水晶球　hand_l / hand_r：兩隻手
 //   *_glow：發光版（偶爾閃一下）
-const BOOTH_FILES = ["noball", "noball_glow", "ball", "ball_glow", "hand_l", "hand_l_glow", "hand_r", "hand_r_glow"];
+const BOOTH_FILES = ["noball", "noball_glow", "ball", "ball_glow", "hand_l", "hand_l_glow", "hand_r", "hand_r_glow", "wisp_a", "wisp_b", "wisp_c", "wisp_d"];
 const BIMG = {};
 let boothLoaded = 0;
 if (typeof Image !== "undefined") {
@@ -739,71 +739,42 @@ function floatingCard(p, cx, cy, s, t) {
 // 0～0.5 秒亮起來 → 停一下 → 慢慢退掉；同時煙從球頂往上飄、細碎的閃光一閃一閃。
 export const FLARE_LEN = 4.2;
 function flareLight(a) {
+  // 分段亮暗（不做平滑漸變）：暗 → 1/3 → 2/3 → 全亮 → 2/3 → 1/3 → 暗
   if (a < 0 || a > FLARE_LEN) return 0;
-  if (a < 0.5) return a / 0.5;
-  if (a < 1.3) return 1;
-  if (a < 2.5) return 1 - (a - 1.3) / 1.2;
-  return 0;
+  let v = 0;
+  if (a < 0.45) v = a / 0.45;
+  else if (a < 1.4) v = 1;
+  else if (a < 2.4) v = 1 - (a - 1.4) / 1.0;
+  return Math.round(v * 3) / 3;
 }
 const hash = (n) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
 /**
- * 線香般的煙：一條紫白雙色的細線從球頂冒出，彎曲往上飄、尾端捲成圈，
- * 整條線一直在扭動；先從下往上長出來，再從下往上慢慢散掉。
+ * 煙：用手繪發光圖裡的 4 塊粉紫色煙。發光時各自從下面一點的位置冒出來，
+ * 一格一格往上飄、左右晃一格、偶爾閃一下，最後分三段變淡消失（不做平滑漸變，保持像素感）。
  */
-const STRANDS = [
-  { delay: 0.35, x: 0, amp: 0.16, freq: 0.11, len: 64, phase: 0.0, dir: 1 },
-  { delay: 0.7, x: -5, amp: 0.2, freq: 0.13, len: 52, phase: 2.1, dir: -1 },
-  { delay: 1.0, x: 6, amp: 0.18, freq: 0.12, len: 46, phase: 4.2, dir: 1 }
+const WISPS = [
+  { k: "wisp_a", delay: 0.3, rise: 16 },
+  { k: "wisp_b", delay: 0.6, rise: 12 },
+  { k: "wisp_c", delay: 0.8, rise: 12 },
+  { k: "wisp_d", delay: 1.1, rise: 10 }
 ];
 
-function strandPath(st, t, n) {
-  // 沿著線一步一步走：彎曲程度越往上越大，所以尾端會捲起來
-  const pts = [];
-  let x = 0, y = 0, th = -Math.PI / 2;
-  for (let i = 0; i < n; i += 1) {
-    const u = i / st.len;
-    const k = st.amp * (0.25 + u * u * 2.2) * Math.sin(i * st.freq - t * 1.6 + st.phase) * st.dir;
-    th += k;
-    th += (-Math.PI / 2 - th) * 0.02 * (1 - u); // 下半段比較直
-    x += Math.cos(th);
-    y += Math.sin(th);
-    pts.push([x, y, th]);
-  }
-  return pts;
-}
-
-function drawIncense(p, ox, a, t) {
+function drawWisps(p, ox, a) {
   const g = p.g;
-  for (const st of STRANDS) {
-    const age = a - st.delay;
-    if (age <= 0) continue;
-    const grow = Math.min(st.len, Math.floor(age * 42)); // 往上長
-    const gone = Math.max(0, Math.floor((age - 1.5) * 34)); // 從下往上散掉
-    if (gone >= grow) continue;
-    const pts = strandPath(st, t, grow);
-    const bx = ox + BALL_C.x + st.x, by = BALL_C.y - 18 - age * 3;
-    const fade = Math.max(0, 1 - Math.max(0, age - 2.2) / 1.0);
-    let prev = null;
-    for (let i = gone; i < pts.length; i += 1) {
-      const [x, y, th] = pts.at(i);
-      const px = bx + x, py = by + y;
-      // 線的寬度忽寬忽窄，像緞帶翻面
-      const w = 1 + (Math.sin(i * 0.23 + t * 2 + st.phase) > 0.55 ? 2 : 0);
-      const nx = -Math.sin(th) * w, ny = Math.cos(th) * w;
-      const edge = Math.min(1, (i - gone) / 6, (pts.length - i) / 4);
-      if (prev) {
-        g.globalAlpha = fade * edge * 0.35;
-        if (w > 1) p.line(prev[0] + prev[2] / 2, prev[1] + prev[3] / 2, px + nx / 2, py + ny / 2, "#e8d4ff");
-        g.globalAlpha = fade * edge * 0.95;
-        p.line(prev[0], prev[1], px, py, "#fbf4ff");
-        g.globalAlpha = fade * edge * 0.85;
-        p.line(prev[0] + prev[2], prev[1] + prev[3], px + nx, py + ny, "#b37ae6");
-      }
-      prev = [px, py, nx, ny];
-    }
+  for (const [i, w] of WISPS.entries()) {
+    const age = a - w.delay;
+    const life = 2.6;
+    if (age <= 0 || age > life) continue;
+    const step = Math.floor(age / 0.13); // 每 0.13 秒動一格
+    const dy = w.rise - Math.min(step, w.rise * 2); // 從下面冒上來，再繼續往上飄
+    const dx = [0, 1, 0, -1].at((step + i) % 4);
+    if ((step + i) % 7 === 3) continue; // 偶爾閃一下（消失一格時間）
+    const u = age / life;
+    g.globalAlpha = u < 0.55 ? 1 : u < 0.75 ? 0.66 : u < 0.9 ? 0.33 : 0.15;
+    g.drawImage(BIMG[w.k], Math.round(ox + dx), Math.round(dy));
   }
   g.globalAlpha = 1;
 }
@@ -861,15 +832,6 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
     }
   }
 
-  // 整個大光：球周圍一圈一圈的光暈
-  if (flare > 0) {
-    g.globalAlpha = 0.18 * flare;
-    p.disc(ox + BALL_C.x, BALL_C.y, 34, "#ff9ad8");
-    g.globalAlpha = 0.22 * flare;
-    p.disc(ox + BALL_C.x, BALL_C.y, 26, "#ffc8e8");
-    g.globalAlpha = 1;
-  }
-
   // 牌：在兩手之間飄著，下面有一圈光
   const cu = Math.max(0, Math.min(1, (card - 0.35) / 0.35));
   if (cu > 0) {
@@ -901,7 +863,7 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
 
   // 煙霧往上飄、細碎的閃光
   if (fx >= 0 && fx <= FLARE_LEN) {
-    drawIncense(p, ox, fx, t);
+    drawWisps(p, ox, fx);
     drawSparks(p, ox, fx);
   }
 

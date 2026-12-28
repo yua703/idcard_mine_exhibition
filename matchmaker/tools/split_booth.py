@@ -72,3 +72,25 @@ clear_ball(baseG).save(out+'noball_glow.png')
 # 燭火的位置
 fl=[(x,y) for y in range(H) for x in range(W) if hx(n[x,y]) in ('#ffcf6b','#fff4cf')]
 print('mask',len(mask),'flame',fl)
+
+# ── 發光圖裡的粉紫色煙：拆成 4 塊，發光時程式讓它們往上飄、閃爍、消散 ──
+import colorsys
+gp=G.load()
+WISPS={'a':(64,0,75,21),'b':(84,50,97,62),'c':(0,68,10,82),'d':(14,9,24,22)}
+wisp_px=set()
+for k,(x0,y0,x1,y1) in WISPS.items():
+    w=Image.new('RGBA',(W,H),(0,0,0,0)); wp=w.load()
+    for y in range(y0,y1):
+        for x in range(x0,x1):
+            if gp[x,y]==n[x,y]: continue
+            r,g2,b,a=gp[x,y]; h,s,v=colorsys.rgb_to_hsv(r/255,g2/255,b/255)
+            magenta=0.75<h<0.95 and s>0.45 and v>0.6
+            cream=k=='a' and 65<=x<=70 and v>0.75 and s<0.4
+            if magenta or cream:
+                wp[x,y]=gp[x,y]; wisp_px.add((x,y))
+    w.save(out+f'wisp_{k}.png')
+# 發光底圖把這些煙擦掉（換成一般版的顏色），免得和會動的煙重複
+ng=Image.open(out+'noball_glow.png').convert('RGBA'); ngp=ng.load()
+for (x,y) in wisp_px: ngp[x,y]=n[x,y]
+ng.save(out+'noball_glow.png')
+print('wisp pixels',len(wisp_px))
