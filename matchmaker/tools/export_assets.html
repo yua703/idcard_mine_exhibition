@@ -5,8 +5,12 @@ const load = (k) => new Promise((r) => { const im = new Image(); im.onload = () 
 const IM = {};
 for (const k of ["noball_nocandle", "noball_nocandle_glow", "orb", "orb_glow", "halo", "halo_glow", "stand", "stand_glow", "hand_l", "hand_r", "candle_l", "candle_r", "table_wide"]) IM[k] = await load(k);
 const out = [];
-const still = (name, w, h, draw) => { const c = canvas(w, h); const p = new Pen(c.getContext("2d")); draw(p); out.push({ name, kind: "png", frames: [c.toDataURL()] }); };
+// 網址加 ?only=34 就只匯出檔名開頭是 34 的素材
+const ONLY = new URLSearchParams(location.search).get("only");
+const want = (name) => !ONLY || name.startsWith(ONLY);
+const still = (name, w, h, draw) => { if (!want(name)) return; const c = canvas(w, h); const p = new Pen(c.getContext("2d")); draw(p); out.push({ name, kind: "png", frames: [c.toDataURL()] }); };
 const movie = (name, w, h, sec, draw) => {
+  if (!want(name)) return;
   const frames = []; const n = Math.round(sec * 30);
   for (let i = 0; i < n; i++) { const c = canvas(w, h); const p = new Pen(c.getContext("2d")); draw(p, i / 30, i); frames.push(c.toDataURL()); }
   out.push({ name, kind: "mov", frames });
@@ -35,12 +39,12 @@ still("09_右手", 97, 146, (p) => p.g.drawImage(IM.hand_r, 0, 0));
 movie("10_左手_呼吸", 97, 146, 3.4, (p, t) => p.g.drawImage(IM.hand_l, 0, bob(t, 0, 3.4)));
 movie("11_右手_呼吸", 97, 146, 3.7, (p, t) => p.g.drawImage(IM.hand_r, 0, bob(t, 0, 3.7)));
 const swirl = (p, t, ox = 0, oy = 0) => { for (let k = 0; k < 10; k++) { const a = t + k * 0.63, r = 3 + (k % 5) * 2.6; p.px(ox + 48.5 + Math.cos(a) * r, oy + 76 + Math.sin(a) * r * 0.8, k % 3 ? "#fff0d0" : "#ffe08a"); } };
-const ballFx = (p, t, flareT, ox = 0, oy = 0) => {
+const ballFx = (p, t, flareT, ox = 0, oy = 0, smoke = true) => {
   const g = p.g, f = art.flareLight(flareT);
   const L = (k) => { g.drawImage(IM[k], ox, oy); if (f > 0) { g.globalAlpha = f; g.drawImage(IM[k + "_glow"], ox, oy); g.globalAlpha = 1; } };
   L("halo"); L("orb"); L("stand");
   swirl(p, t, ox, oy);
-  if (flareT >= 0) { art.drawWisps(p, ox, flareT); art.drawSparks(p, ox, flareT); }
+  if (flareT >= 0) { if (smoke) art.drawWisps(p, ox, flareT); art.drawSparks(p, ox, flareT); }
 };
 const mm = (p, t, flareT = -1) => {
   const g = p.g, f = art.flareLight(flareT);
@@ -86,6 +90,7 @@ still("31_水晶球_球體_發光版", BW, BH, layer("orb_glow"));
 still("32_水晶球_光暈_發光版", BW, BH, layer("halo_glow"));
 still("33_水晶球_底座紅布_發光版", BW, BH, layer("stand_glow"));
 movie("34_水晶球_發光冒煙", 78, 128, 4.8, (p, t) => ballFx(p, t, t, -10, 0));
+movie("36_水晶球_發光_沒有煙", 78, 128, 4.8, (p, t) => ballFx(p, t, t, -10, 0, false));
 movie("35_水晶球_一般_循環", 78, 128, 2 * Math.PI, (p, t) => ballFx(p, t, -1, -10, 0));
 window.__out = out;
 </script></body>
