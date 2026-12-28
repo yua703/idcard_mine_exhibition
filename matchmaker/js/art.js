@@ -833,10 +833,15 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
   g.rect(ox, 0, 97, H);
   g.clip();
   const dr = (im, dx = 0, dy = 0) => g.drawImage(im, Math.round(ox + dx), Math.round(dy));
-  // 底圖＋輕微呼吸（上半身每隔一陣子往下 1 格）
+  // 底圖
   dr(BIMG.noball);
   if (flare > 0) { g.globalAlpha = flare; dr(BIMG.noball_glow); g.globalAlpha = 1; }
-  if (Math.sin(t * 1.6) > 0.3) g.drawImage(BIMG.noball, 0, 0, 97, 40, ox, 1, 97, 40);
+  // 呼吸：大約 3.4 秒一次，上半身慢慢往下沉 2 格再回來（0 → 1 → 2 → 1 → 0），手也跟著一起動
+  const breath = Math.round(((1 - Math.cos((t * Math.PI * 2) / 3.4)) / 2) * 2);
+  if (breath > 0) {
+    g.drawImage(BIMG.noball, 0, 0, 97, 46, ox, breath, 97, 46);
+    if (flare > 0) { g.globalAlpha = flare; g.drawImage(BIMG.noball_glow, 0, 0, 97, 46, ox, breath, 97, 46); g.globalAlpha = 1; }
+  }
 
   // 燭火閃爍
   FLAMES.forEach((f, k) => {
@@ -881,8 +886,8 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
   // 兩隻手：平常手指輕晃；抽牌時往兩側移過去捧著牌
   const e = ease(Math.min(1, card));
   const wig = Math.sin(t * 2.2) > 0 ? 1 : 0;
-  const lx = -3 * e, ly = 9 * e + (spell ? wig : 0);
-  const rx = 6 * e - (spell ? wig : 0), ry = -6 * e;
+  const lx = -3 * e, ly = 9 * e + (spell ? wig : 0) + breath;
+  const rx = 6 * e - (spell ? wig : 0), ry = -6 * e + breath;
   dr(BIMG.hand_l, lx, ly);
   dr(BIMG.hand_r, rx, ry);
   if (flare > 0) {
