@@ -130,3 +130,90 @@ for dst in (out+'noball_nocandle.png',out+'noball_nocandle_glow.png'):
     bgc=ip[1,82]
     for h in holes: ip[h]=bgc
     im_.save(dst)
+
+# ── 水晶球重新整理成正圓：球體、光暈、底座加紅布分成三層 ──
+# 被手擋住的地方：先用左右對稱的那一邊補，對稱那邊也被擋住，就用同一圈的顏色補
+from collections import Counter
+CX,CY=48.5,76
+R_ORB,R_HALO=18.3,24.3
+def build_orb(src):
+    s_=src.load()
+    prof={}
+    for r in range(0,19):
+        cs=Counter(s_[x,y] for y in range(H) for x in range(W)
+                   if round(((x-CX)**2+(y-CY)**2)**.5)==r and (x,y) not in mask and y<92)
+        prof[r]=cs.most_common(1)[0][0]
+    palette=set(prof.values())|{c for r in range(0,18) for c in [prof[r]]}
+    # 球裡原本就有的亮點顏色也算
+    for y in range(H):
+        for x in range(W):
+            d=((x-CX)**2+(y-CY)**2)**.5
+            if d<=16 and (x,y) not in mask and y<92: palette.add(s_[x,y])
+    orb=Image.new('RGBA',(W,H),(0,0,0,0)); op=orb.load()
+    ok=lambda x,y: 0<=x<W and (x,y) not in mask and y<92 and s_[x,y] in palette
+    outline=prof[18]
+    for y in range(H):
+        for x in range(W):
+            d=((x-CX)**2+(y-CY)**2)**.5
+            if d>R_ORB: continue
+            if d>17.3: op[x,y]=outline; continue
+            mx=int(round(2*CX-x))
+            if ok(x,y): op[x,y]=s_[x,y]
+            elif ok(mx,y): op[x,y]=s_[mx,y]
+            else: op[x,y]=prof[min(18,round(d))]
+    return orb
+def build_halo(src, color):
+    s_=src.load()
+    halo=Image.new('RGBA',(W,H),(0,0,0,0)); hp=halo.load()
+    for y in range(H):
+        for x in range(W):
+            d=((x-CX)**2+(y-CY)**2)**.5
+            if R_ORB<d<=R_HALO:
+                c=s_[x,y]
+                # 發光版光暈上原本畫的白色小亮點留著
+                hp[x,y]=c if (x,y) not in mask and c[:3]==(255,255,255) else color
+    return halo
+orbN=build_orb(N); orbG=build_orb(G)
+haloN=build_halo(N,(0x51,0x2e,0x25,255)); haloG=build_halo(G,(0x69,0x3c,0x40,255))
+orbN.save(out+'orb.png'); orbG.save(out+'orb_glow.png'); haloN.save(out+'halo.png'); haloG.save(out+'halo_glow.png')
+# 遊戲裡用的水晶球＝光暈＋球體（取代原本切一半的版本）
+for h_,o_,name in ((haloN,orbN,'ball'),(haloG,orbG,'ball_glow')):
+    c_=Image.new('RGBA',(W,H),(0,0,0,0)); c_.alpha_composite(h_); c_.alpha_composite(o_); c_.save(out+name+'.png')
+# 底座＋紅布
+TABLE={(0x98,0x35,0x81),(0x61,0x21,0x54),(0xba,0x48,0x96)}
+BG={(0x12,0x0c,0x10),(32,16,19),(18,12,16),(0x20,0x10,0x13)}
+for src,name in ((out+'noball_nocandle.png','stand'),(out+'noball_nocandle_glow.png','stand_glow')):
+    s_=Image.open(src).convert('RGBA'); sp=s_.load()
+    st=Image.new('RGBA',(W,H),(0,0,0,0)); tp=st.load()
+    for y in range(90,126):
+        for x in range(18,81):
+            c=sp[x,y]
+            if c[:3] in TABLE or c[:3] in BG: continue
+            if y<92 and ((x-CX)**2+(y-CY)**2)**.5<=R_HALO+0.5: continue
+            tp[x,y]=c
+    # 清掉孤立的雜點（上下左右都沒有鄰居）
+    for y in range(H):
+        for x in range(W):
+            if tp[x,y][3] and not any(0<=x+dx<W and 0<=y+dy<H and tp[x+dx,y+dy][3] for dx,dy in ((1,0),(-1,0),(0,1),(0,-1))):
+                tp[x,y]=(0,0,0,0)
+    st.save(out+name+'.png')
+# 1920 寬的桌子（240×41 格，放大 8 倍＝1920×328）：照原圖的桌巾規律延伸
+TW,TH=240,41
+tb=Image.new('RGBA',(TW,TH),(0x98,0x35,0x81,255)); tbp=tb.load()
+for x in range(TW):
+    tbp[x,0]=(0xba,0x48,0x96,255)
+    if x%6==0:
+        for y in range(1,TH): tbp[x,y]=(0x61,0x21,0x54,255)
+for (sx,sy) in ((3,101),(21,102),(15,105),(75,105),(81,102),(93,101)):
+    for k in range(0,TW,96):
+        if sx+k<TW: tbp[sx+k,sy-99]=(0xba,0x48,0x96,255)
+tb.save(out+'table_wide.png')
+print('orb/halo/stand/table done')
+# 發光版底座：照一般版底座的形狀取（發光版桌巾顏色不同，不能用顏色判斷）
+stN=Image.open(out+'stand.png').convert('RGBA'); sn=stN.load()
+gsrc=Image.open(out+'noball_nocandle_glow.png').convert('RGBA'); gs=gsrc.load()
+sg=Image.new('RGBA',(W,H),(0,0,0,0)); sgp=sg.load()
+for y in range(H):
+    for x in range(W):
+        if sn[x,y][3]>0: sgp[x,y]=gs[x,y]
+sg.save(out+'stand_glow.png')
