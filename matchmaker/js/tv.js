@@ -598,11 +598,12 @@ function frame(now) {
     const cardTo = ["shuffle", "pick", "confirm"].includes(ph) ? 1 : 0;
     lay.card += Math.sign(cardTo - lay.card) * Math.min(Math.abs(cardTo - lay.card), 1 / 75);
     if (art.boothReady()) {
-      // 發光版：解面相、擲筊時一直亮；其他時候大約每 11 秒閃一次
-      const cyc = (t % 11) / 11;
-      const pulse = cyc > 0.8 ? Math.sin(((cyc - 0.8) / 0.2) * Math.PI) : 0;
-      const flare = ["read", "throwing"].includes(ph) ? 0.85 : pulse * 0.9;
-      art.drawBoothArt(pen, LX, t, { flare, spell, card: lay.card });
+      // 水晶球發光：平常大約每 11 秒一次；解面相、擲筊一開始就發光，之後每 5 秒一次
+      const hot = ["read", "throwing"].includes(ph);
+      if (hot && anim.flarePhase !== ph) anim.flareAt = t;
+      anim.flarePhase = hot ? ph : "";
+      if (t - (anim.flareAt ?? -99) > (hot ? 5 : 11)) anim.flareAt = t;
+      art.drawBoothArt(pen, LX, t, { fx: t - anim.flareAt, spell, card: lay.card });
     } else {
       const glow = ["read", "shuffle", "throwing"].includes(ph) ? 1 : 0.55;
       art.drawBooth(pen, LX, art.W - LX, t, { glow: glow + 0.25 * Math.sin(t * 3), spell });

@@ -735,12 +735,58 @@ function floatingCard(p, cx, cy, s, t) {
   }
 }
 
+// ───────── 水晶球發光（一段約 4 秒的效果） ─────────
+// 0～0.5 秒亮起來 → 停一下 → 慢慢退掉；同時煙從球頂往上飄、細碎的閃光一閃一閃。
+export const FLARE_LEN = 4.2;
+function flareLight(a) {
+  if (a < 0 || a > FLARE_LEN) return 0;
+  if (a < 0.5) return a / 0.5;
+  if (a < 1.3) return 1;
+  if (a < 2.5) return 1 - (a - 1.3) / 1.2;
+  return 0;
+}
+const hash = (n) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+const SMOKE = ["#d8b0f0", "#b98ae0", "#f0c8e8", "#9a72c8"];
+
+function drawSmoke(p, ox, a) {
+  const g = p.g;
+  for (let i = 0; i < 26; i += 1) {
+    const age = a - (0.45 + i * 0.07);
+    if (age <= 0 || age > 2.8) continue;
+    const u = age / 2.8;
+    const side = hash(i) - 0.5;
+    const x = ox + BALL_C.x + side * 10 + Math.sin(age * 1.8 + i * 1.3) * (1.5 + age * 2.2) + side * age * 6;
+    const y = BALL_C.y - 16 - age * 15 - hash(i + 9) * 4;
+    const r = Math.round(1 + age * 1.5 + hash(i + 3));
+    g.globalAlpha = 0.5 * (1 - u) * Math.min(1, age * 5);
+    p.disc(x, y, r, SMOKE.at(i % SMOKE.length));
+    g.globalAlpha *= 0.6;
+    p.disc(x - 1, y - 1, Math.max(0, r - 1), "#ffffff");
+  }
+  g.globalAlpha = 1;
+}
+
+function drawSparks(p, ox, a) {
+  for (let j = 0; j < 18; j += 1) {
+    const age = a - (0.7 + j * 0.15);
+    if (age <= 0 || age > 0.4) continue;
+    const x = ox + BALL_C.x + (hash(j + 40) - 0.5) * 50;
+    const y = BALL_C.y - 8 - hash(j + 70) * 46;
+    const big = age > 0.1 && age < 0.28 ? 2 : 1;
+    sparkle(p, x, y, j % 3 ? "#ffffff" : "#ffd0ec", big);
+  }
+}
+
 /**
- * ox：攤位左邊界。flare：發光版的程度 0~1。spell：手指晃動幅度。
+ * ox：攤位左邊界。fx：這次發光開始後經過的秒數（沒有在發光就給 -1）。spell：手指晃動幅度。
  * card：抽牌姿勢 0＝捧水晶球、1＝水晶球變成牌飄在兩手之間。
  */
-export function drawBoothArt(p, ox, t, { flare = 0, spell = 0, card = 0 } = {}) {
+export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
   const g = p.g;
+  const flare = flareLight(fx);
   g.save();
   g.beginPath();
   g.rect(ox, 0, 97, H);
@@ -776,6 +822,15 @@ export function drawBoothArt(p, ox, t, { flare = 0, spell = 0, card = 0 } = {}) 
     }
   }
 
+  // 整個大光：球周圍一圈一圈的光暈
+  if (flare > 0) {
+    g.globalAlpha = 0.18 * flare;
+    p.disc(ox + BALL_C.x, BALL_C.y, 34, "#ff9ad8");
+    g.globalAlpha = 0.22 * flare;
+    p.disc(ox + BALL_C.x, BALL_C.y, 26, "#ffc8e8");
+    g.globalAlpha = 1;
+  }
+
   // 牌：在兩手之間飄著，下面有一圈光
   const cu = Math.max(0, Math.min(1, (card - 0.35) / 0.35));
   if (cu > 0) {
@@ -803,6 +858,12 @@ export function drawBoothArt(p, ox, t, { flare = 0, spell = 0, card = 0 } = {}) 
     dr(BIMG.hand_l_glow, lx, ly);
     dr(BIMG.hand_r_glow, rx, ry);
     g.globalAlpha = 1;
+  }
+
+  // 煙霧往上飄、細碎的閃光
+  if (fx >= 0 && fx <= FLARE_LEN) {
+    drawSmoke(p, ox, fx);
+    drawSparks(p, ox, fx);
   }
 
   // 球變成牌的那一瞬間：一道白光
