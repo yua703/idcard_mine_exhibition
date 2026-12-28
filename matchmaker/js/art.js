@@ -749,22 +749,61 @@ const hash = (n) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
-const SMOKE = ["#d8b0f0", "#b98ae0", "#f0c8e8", "#9a72c8"];
+/**
+ * 線香般的煙：一條紫白雙色的細線從球頂冒出，彎曲往上飄、尾端捲成圈，
+ * 整條線一直在扭動；先從下往上長出來，再從下往上慢慢散掉。
+ */
+const STRANDS = [
+  { delay: 0.35, x: 0, amp: 0.16, freq: 0.11, len: 64, phase: 0.0, dir: 1 },
+  { delay: 0.7, x: -5, amp: 0.2, freq: 0.13, len: 52, phase: 2.1, dir: -1 },
+  { delay: 1.0, x: 6, amp: 0.18, freq: 0.12, len: 46, phase: 4.2, dir: 1 }
+];
 
-function drawSmoke(p, ox, a) {
+function strandPath(st, t, n) {
+  // 沿著線一步一步走：彎曲程度越往上越大，所以尾端會捲起來
+  const pts = [];
+  let x = 0, y = 0, th = -Math.PI / 2;
+  for (let i = 0; i < n; i += 1) {
+    const u = i / st.len;
+    const k = st.amp * (0.25 + u * u * 2.2) * Math.sin(i * st.freq - t * 1.6 + st.phase) * st.dir;
+    th += k;
+    th += (-Math.PI / 2 - th) * 0.02 * (1 - u); // 下半段比較直
+    x += Math.cos(th);
+    y += Math.sin(th);
+    pts.push([x, y, th]);
+  }
+  return pts;
+}
+
+function drawIncense(p, ox, a, t) {
   const g = p.g;
-  for (let i = 0; i < 26; i += 1) {
-    const age = a - (0.45 + i * 0.07);
-    if (age <= 0 || age > 2.8) continue;
-    const u = age / 2.8;
-    const side = hash(i) - 0.5;
-    const x = ox + BALL_C.x + side * 10 + Math.sin(age * 1.8 + i * 1.3) * (1.5 + age * 2.2) + side * age * 6;
-    const y = BALL_C.y - 16 - age * 15 - hash(i + 9) * 4;
-    const r = Math.round(1 + age * 1.5 + hash(i + 3));
-    g.globalAlpha = 0.5 * (1 - u) * Math.min(1, age * 5);
-    p.disc(x, y, r, SMOKE.at(i % SMOKE.length));
-    g.globalAlpha *= 0.6;
-    p.disc(x - 1, y - 1, Math.max(0, r - 1), "#ffffff");
+  for (const st of STRANDS) {
+    const age = a - st.delay;
+    if (age <= 0) continue;
+    const grow = Math.min(st.len, Math.floor(age * 42)); // 往上長
+    const gone = Math.max(0, Math.floor((age - 1.5) * 34)); // 從下往上散掉
+    if (gone >= grow) continue;
+    const pts = strandPath(st, t, grow);
+    const bx = ox + BALL_C.x + st.x, by = BALL_C.y - 18 - age * 3;
+    const fade = Math.max(0, 1 - Math.max(0, age - 2.2) / 1.0);
+    let prev = null;
+    for (let i = gone; i < pts.length; i += 1) {
+      const [x, y, th] = pts.at(i);
+      const px = bx + x, py = by + y;
+      // 線的寬度忽寬忽窄，像緞帶翻面
+      const w = 1 + (Math.sin(i * 0.23 + t * 2 + st.phase) > 0.55 ? 2 : 0);
+      const nx = -Math.sin(th) * w, ny = Math.cos(th) * w;
+      const edge = Math.min(1, (i - gone) / 6, (pts.length - i) / 4);
+      if (prev) {
+        g.globalAlpha = fade * edge * 0.35;
+        if (w > 1) p.line(prev[0] + prev[2] / 2, prev[1] + prev[3] / 2, px + nx / 2, py + ny / 2, "#e8d4ff");
+        g.globalAlpha = fade * edge * 0.95;
+        p.line(prev[0], prev[1], px, py, "#fbf4ff");
+        g.globalAlpha = fade * edge * 0.85;
+        p.line(prev[0] + prev[2], prev[1] + prev[3], px + nx, py + ny, "#b37ae6");
+      }
+      prev = [px, py, nx, ny];
+    }
   }
   g.globalAlpha = 1;
 }
@@ -862,7 +901,7 @@ export function drawBoothArt(p, ox, t, { fx = -1, spell = 0, card = 0 } = {}) {
 
   // 煙霧往上飄、細碎的閃光
   if (fx >= 0 && fx <= FLARE_LEN) {
-    drawSmoke(p, ox, fx);
+    drawIncense(p, ox, fx, t);
     drawSparks(p, ox, fx);
   }
 
