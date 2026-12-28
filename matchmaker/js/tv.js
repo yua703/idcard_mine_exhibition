@@ -28,7 +28,7 @@ let lastAct = 0;
 const anim = { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 };
 // 版面：split＝左邊佔的比例；curtain＝全螢幕布幕打開的程度（0 關、1 開）。
 const IDLE_SPLIT = 0.34, PLAY_SPLIT = 0.62;
-const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1, speed: 1 / 50 };
+const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1, speed: 1 / 50, card: 0 };
 
 function fresh() {
   return {
@@ -491,7 +491,7 @@ function regionCenter(part) {
 
 /** 紅線：一端在水晶球座。拼面相時另一端綁在鏡中人的右手；其他時候從畫面下緣出去（接到電視外的真紅線）。 */
 function drawString(t, bx, toMirror) {
-  const x0 = bx - 14, y0 = art.BOOTH.ballY + 22;
+  const x0 = bx - 12, y0 = art.boothReady() ? 95 : art.BOOTH.ballY + 22;
   const end = toMirror ? { x: art.MIRROR.wrist.x + 3, y: art.MIRROR.wrist.y + 1 } : { x: PLAY_X + 4, y: art.H };
   const ctrl = toMirror ? { x: (x0 + end.x) / 2, y: Math.max(y0, end.y) + 14 } : { x: x0 - 20, y: y0 + 30 };
   let prev = null;
@@ -529,8 +529,20 @@ function frame(now) {
   art.drawBackdrop(pen, 0, LX, t);
   if (!playing) art.drawEmpty(pen, LX, art.W - LX);
   else {
-    const glow = ["read", "shuffle", "throwing"].includes(ph) ? 1 : 0.55;
-    art.drawBooth(pen, LX, art.W - LX, t, { glow: glow + 0.25 * Math.sin(t * 3), spell: speech.talking || ph === "throwing" ? 1 : 0 });
+    const spell = speech.talking || ph === "throwing" ? 1 : 0;
+    // 抽牌時（洗牌、抽牌、看牌）：水晶球變成牌，雙手捧著
+    const cardTo = ["shuffle", "pick", "confirm"].includes(ph) ? 1 : 0;
+    lay.card += Math.sign(cardTo - lay.card) * Math.min(Math.abs(cardTo - lay.card), 1 / 75);
+    if (art.boothReady()) {
+      // 發光版：解面相、擲筊時一直亮；其他時候大約每 11 秒閃一次
+      const cyc = (t % 11) / 11;
+      const pulse = cyc > 0.8 ? Math.sin(((cyc - 0.8) / 0.2) * Math.PI) : 0;
+      const flare = ["read", "throwing"].includes(ph) ? 0.85 : pulse * 0.9;
+      art.drawBoothArt(pen, LX, t, { flare, spell, card: lay.card });
+    } else {
+      const glow = ["read", "shuffle", "throwing"].includes(ph) ? 1 : 0.55;
+      art.drawBooth(pen, LX, art.W - LX, t, { glow: glow + 0.25 * Math.sin(t * 3), spell });
+    }
   }
   pen.rect(LX, 0, 1, art.H, art.PAL.goldD);
 

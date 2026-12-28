@@ -698,3 +698,118 @@ export function drawSilhouette(p, x, y, t = 0) {
   const q = ["0110", "1001", "0010", "0100", "0000", "0100"];
   q.forEach((row, j) => [...row].forEach((b, i) => b === "1" && p.px(cx - 2 + i, y + 10 + j, on ? "#c58ae0" : "#8a72dc")));
 }
+
+// ───────── 媒婆攤位（手繪版） ─────────
+// images/booth/ 裡是從手繪圖拆出來的圖層：
+//   noball：底圖（拿掉手和水晶球）　ball：水晶球　hand_l / hand_r：兩隻手
+//   *_glow：發光版（偶爾閃一下）
+const BOOTH_FILES = ["noball", "noball_glow", "ball", "ball_glow", "hand_l", "hand_l_glow", "hand_r", "hand_r_glow"];
+const BIMG = {};
+let boothLoaded = 0;
+if (typeof Image !== "undefined") {
+  for (const k of BOOTH_FILES) {
+    const im = new Image();
+    im.onload = () => (boothLoaded += 1);
+    im.src = `images/booth/${k}.png`;
+    BIMG[k] = im;
+  }
+}
+export const boothReady = () => boothLoaded === BOOTH_FILES.length;
+const BALL_C = { x: 48.5, y: 76 };
+const FLAMES = [{ x: 12, y: 85 }, { x: 85, y: 89 }];
+
+const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+
+/** 飄在手中的牌（16×22）。 */
+function floatingCard(p, cx, cy, s, t) {
+  const w = Math.round(16 * s), h = Math.round(22 * s);
+  if (w < 2) return;
+  const x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
+  p.rect(x, y, w, h, "#3a1d6e");
+  p.frame(x, y, w, h, "#f2c230");
+  if (w > 8) {
+    p.frame(x + 2, y + 2, w - 4, h - 4, "#a07a20");
+    const mx = x + Math.floor(w / 2), my = y + Math.floor(h / 2);
+    p.ring(mx, my, 3, "#f2c230");
+    p.px(mx, my, Math.floor(t * 3) % 2 ? "#ffffff" : "#ffe9a8");
+  }
+}
+
+/**
+ * ox：攤位左邊界。flare：發光版的程度 0~1。spell：手指晃動幅度。
+ * card：抽牌姿勢 0＝捧水晶球、1＝水晶球變成牌飄在兩手之間。
+ */
+export function drawBoothArt(p, ox, t, { flare = 0, spell = 0, card = 0 } = {}) {
+  const g = p.g;
+  g.save();
+  g.beginPath();
+  g.rect(ox, 0, 97, H);
+  g.clip();
+  const dr = (im, dx = 0, dy = 0) => g.drawImage(im, Math.round(ox + dx), Math.round(dy));
+  // 底圖＋輕微呼吸（上半身每隔一陣子往下 1 格）
+  dr(BIMG.noball);
+  if (flare > 0) { g.globalAlpha = flare; dr(BIMG.noball_glow); g.globalAlpha = 1; }
+  if (Math.sin(t * 1.6) > 0.3) g.drawImage(BIMG.noball, 0, 0, 97, 40, ox, 1, 97, 40);
+
+  // 燭火閃爍
+  FLAMES.forEach((f, k) => {
+    const s = Math.floor(t * 7 + k * 2) % 4;
+    if (s === 1) p.px(ox + f.x, f.y - 1, "#ffcf6b");
+    if (s === 2) { p.px(ox + f.x, f.y - 1, "#ffcf6b"); p.px(ox + f.x, f.y - 2, "#fff4cf"); }
+    if (s === 3) p.px(ox + f.x + (k ? 1 : -1), f.y, "#ffcf6b");
+  });
+
+  // 水晶球：抽牌時縮成一道光
+  const shrink = Math.max(0, 1 - card / 0.4);
+  if (shrink > 0) {
+    const sz = 97 * shrink, sh = 144 * shrink;
+    const bx = ox + BALL_C.x - BALL_C.x * shrink, by = BALL_C.y - BALL_C.y * shrink;
+    g.drawImage(BIMG.ball, Math.round(bx), Math.round(by), Math.round(sz), Math.round(sh));
+    if (flare > 0) { g.globalAlpha = flare; g.drawImage(BIMG.ball_glow, Math.round(bx), Math.round(by), Math.round(sz), Math.round(sh)); g.globalAlpha = 1; }
+    if (shrink > 0.8) {
+      // 球裡的漩渦
+      for (let k = 0; k < 10; k += 1) {
+        const a = t * (1 + spell) + k * 0.63;
+        const r = 3 + (k % 5) * 2.6;
+        p.px(ox + BALL_C.x + Math.cos(a) * r, BALL_C.y + Math.sin(a) * r * 0.8, k % 3 ? "#fff0d0" : "#ffe08a");
+      }
+    }
+  }
+
+  // 牌：在兩手之間飄著，下面有一圈光
+  const cu = Math.max(0, Math.min(1, (card - 0.35) / 0.35));
+  if (cu > 0) {
+    const bob = Math.round(Math.sin(t * 2) * 1.5);
+    g.globalAlpha = 0.25 * cu + 0.08 * Math.sin(t * 3);
+    p.tri(ox + 38, 90, ox + 59, 90, ox + 48.5, 66, "#ff8fd0");
+    g.globalAlpha = 0.55 * cu;
+    p.oval(ox + 48.5, 91, 15, 3, "#ff6fc0");
+    g.globalAlpha = 0.9 * cu;
+    p.oval(ox + 48.5, 91, 9, 2, "#ffd0ec");
+    g.globalAlpha = 1;
+    floatingCard(p, ox + 48.5, 70 + bob, ease(cu), t);
+    if (Math.floor(t * 3) % 3 === 0) sparkle(p, ox + 40 + ((t * 7) % 18), 62 + ((t * 5) % 14), "#ffffff", 1);
+  }
+
+  // 兩隻手：平常手指輕晃；抽牌時往兩側移過去捧著牌
+  const e = ease(Math.min(1, card));
+  const wig = Math.sin(t * 2.2) > 0 ? 1 : 0;
+  const lx = -3 * e, ly = 9 * e + (spell ? wig : 0);
+  const rx = 6 * e - (spell ? wig : 0), ry = -6 * e;
+  dr(BIMG.hand_l, lx, ly);
+  dr(BIMG.hand_r, rx, ry);
+  if (flare > 0) {
+    g.globalAlpha = flare;
+    dr(BIMG.hand_l_glow, lx, ly);
+    dr(BIMG.hand_r_glow, rx, ry);
+    g.globalAlpha = 1;
+  }
+
+  // 球變成牌的那一瞬間：一道白光
+  if (card > 0.3 && card < 0.5) {
+    g.globalAlpha = 1 - Math.abs(card - 0.4) / 0.1;
+    p.disc(ox + BALL_C.x, BALL_C.y - 4, 10, "#ffffff");
+    g.globalAlpha = 1;
+  }
+  g.restore();
+}

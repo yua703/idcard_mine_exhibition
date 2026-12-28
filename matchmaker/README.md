@@ -41,7 +41,13 @@
 
 設計師今天不在場或不想被配到：把 `js/data.js` 裡他的 `open` 改成 `false`。
 
-### 換成手繪像素圖
+### 手繪像素圖
+
+媒婆攤位已經換成手繪版：原圖在 `art-source/2_媒婆/手繪_一般`、`手繪_發光`，
+用 `python3 tools/split_booth.py` 拆成 `images/booth/` 裡的圖層（底圖、水晶球、兩隻手、發光版）。
+改了原圖之後重新跑一次這個指令就會更新。
+
+### 其他圖換成手繪
 
 `js/art.js` 裡每樣東西都是一個函式（`drawMatchmaker`、`drawFragment`、`drawBlock`……）。
 畫好的 PNG 放進 `images/`，把對應函式改成 `drawImage` 即可。尺寸參考：
