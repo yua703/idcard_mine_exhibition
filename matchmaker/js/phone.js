@@ -138,19 +138,15 @@ $("prayBtn").addEventListener("click", async () => {
   }
   clearTimeout(pre.timer);
   pre.praying = true;
-  navigator.vibrate?.(60);
   act("pray");
   render();
 });
-// 閉著眼睛的時候：安卓手機會像心跳一樣輕輕震（iPhone 不支援網頁震動，就安安靜靜的）
-setInterval(() => {
-  if (pre.praying && S && !S.wake && S.phase === "prelude") navigator.vibrate?.([30, 120, 30]);
-}, 1800);
 let woke = false;
 function onWake() {
   if (woke) return;
   woke = true;
-  navigator.vibrate?.([220]);
+  // 閉眼時不震；工作人員按 Z 的那一刻才震，叫他睜眼（只有安卓會震，iPhone 不支援網頁震動）
+  navigator.vibrate?.([180, 90, 260]);
   $("prayTitle").textContent = "睜開眼睛吧";
   $("praySub").textContent = "請看電視";
 }
