@@ -83,6 +83,8 @@ function publicState() {
     busy: S.busy,
     line: S.line,
     tap: !!S.tap,
+    prayed: !!S.prayed,
+    wake: !!S.wake,
     node: S.node,
     memStage: S.memStage,
     askStage: S.askStage,
@@ -246,7 +248,8 @@ function onMessage(msg) {
   if (a === "line" && S.phase === "prelude") return set({ line: Number(msg.i) });
   if (a === "next") return tapNext();
   if (S.busy) return;
-  if (a === "pray" && S.phase === "prelude") run(opening);
+  // 觀眾按了「閉上雙眼」：等工作人員看他默念完，按 Z 才開始
+  if (a === "pray" && S.phase === "prelude") set({ prayed: true });
   else if (a === "memory" && S.phase === "memory" && S.memStage === "choose" && Number(msg.node) === S.node) run(() => place(Number(msg.opt)));
   else if (a === "shuffle" && S.phase === "shuffle") shuffle(msg.d);
   else if (a === "pick" && S.phase === "pick") run(() => pick(msg.i));
@@ -259,13 +262,30 @@ function onMessage(msg) {
 /** 掃碼之後：電視變黑、布幕關上，等手機唸完導入、觀眾拜完。 */
 async function prelude() {
   lastAct = Date.now();
-  set({ phase: "prelude", line: 0, busy: false });
+  set({ phase: "prelude", line: 0, busy: false, prayed: false, wake: false });
   Object.assign(lay, { split: PLAY_SPLIT, splitTo: PLAY_SPLIT, curtain: 0, curtainTo: 0, full: true });
 }
 
-/** 拜完了：布幕拉開，媒婆拿著鏡子開口。 */
+/** 工作人員按 Z：手機震一下叫觀眾睜眼，留一點睜眼的時間，再拉開布幕。 */
+let waking = false;
+async function wake() {
+  if (S.phase !== "prelude" || waking) return;
+  waking = true;
+  set({ wake: true }); // 手機收到就震動一下、畫面寫「睜開眼睛」
+  $("preText").innerHTML = "睜開眼睛吧。";
+  $("preText").style.animation = "none";
+  void $("preText").offsetWidth;
+  $("preText").style.animation = "";
+  try {
+    await sleep(2600);
+  } catch {}
+  waking = false;
+  if (S.phase === "prelude") run(opening);
+}
+
+/** 默念完了：布幕拉開，媒婆拿著鏡子開口。 */
 async function opening(t) {
-  set({ phase: "opening", busy: true });
+  set({ phase: "opening", busy: true, wake: false });
   Object.assign(lay, { full: true, curtainTo: 1, speed: 1 / 85 });
   await sleep(1900);
   set({ phase: "intro" });
@@ -486,7 +506,13 @@ addEventListener("keydown", (e) => {
     clearMatches();
     toast("紅線紀錄清掉了");
   }
-  else if (e.key === "n" || e.key === "N") {
+  else if (e.key === "z" || e.key === "Z") {
+    if (S.phase !== "prelude") toast("現在不是默念的時候");
+    else {
+      if (!S.prayed) toast("觀眾還沒按「閉上雙眼」，先開始了（iPhone 可能搖不了手機）");
+      wake();
+    }
+  } else if (e.key === "n" || e.key === "N") {
     if (!closing && !jumping) fakeStep() || toast("媒婆說話中，等一下再按");
   } else if (JUMP[e.key]) jumpTo(JUMP[e.key]);
 });
@@ -502,7 +528,7 @@ function fakeStep() {
   if (S.tap) return tapNext(), true;
   if (S.busy) return false;
   const ph = S.phase;
-  if (ph === "prelude") fake("pray");
+  if (ph === "prelude") return S.prayed ? (wake(), true) : (fake("pray"), true);
   else if (ph === "memory" && S.memStage === "choose") fake("memory", { node: S.node, opt: Math.floor(Math.random() * 3) });
   else if (ph === "memory") return false;
   else if (ph === "shuffle") fake("shuffle", { d: 400 });
@@ -829,6 +855,12 @@ function frame(now) {
       const a = anim.spin + (k * Math.PI * 2) / 7;
       art.drawCardBack(pen, MID - 20 + Math.cos(a) * (44 - S.shuffle * 16), 36 + Math.sin(a) * 18, t, false);
     }
+    // 半透明的手：跟著觀眾搖手機，在牌上繞圈圈攪牌（搖得越用力，繞得越快、越大圈）
+    const ha = anim.spin * 1.6;
+    const hr = 10 + anim.shuffle * 18;
+    g.globalAlpha = 0.32 + anim.shuffle * 0.3;
+    g.drawImage(handSprite(), Math.round(MID - 20 + Math.cos(ha) * hr - 12), Math.round(44 + Math.sin(ha) * hr * 0.55 - 14));
+    g.globalAlpha = 1;
     pen.rect(MID - 50, 126, 100, 3, "#2a2030");
     pen.rect(MID - 50, 126, Math.round(100 * S.shuffle), 3, art.PAL.gold);
   } else if (["pick", "confirm"].includes(ph)) {
@@ -887,6 +919,28 @@ function frame(now) {
   }
   g.globalAlpha = 1;
   requestAnimationFrame(frame);
+}
+
+/** 洗牌時那隻半透明的手（手背朝上、手指往前攪），先畫在小畫布上，整隻一起變透明才不會疊出深淺。 */
+let handCv = null;
+function handSprite() {
+  if (handCv) return handCv;
+  handCv = document.createElement("canvas");
+  handCv.width = 26;
+  handCv.height = 30;
+  const hp = new Pen(handCv.getContext("2d"));
+  const OUT = "#7a5a66", SKIN = "#f6e2d4", SH = "#d9b8ac";
+  const shape = (c, o) => {
+    hp.rect(9 - o, 18 - o, 8 + o * 2, 12 + o, c); // 手腕
+    hp.oval(13, 15, 7 + o, 6 + o, c); // 手掌
+    [[6, 2], [9, 0], [12, 0], [15, 1]].forEach(([x, y]) => hp.rect(x - o, 4 + y - o, 3 + o * 2, 10 + o, c)); // 四根手指
+    hp.rect(18 - o, 12 - o, 5 + o * 2, 3 + o * 2, c); // 大拇指
+  };
+  shape(OUT, 1);
+  shape(SKIN, 0);
+  hp.rect(9, 12, 9, 1, SH); // 指節的影子
+  hp.rect(10, 21, 6, 1, SH);
+  return handCv;
 }
 
 /** 地板：往畫面深處延伸的廟埕地磚，讓筊有「丟到遠處」的感覺。 */

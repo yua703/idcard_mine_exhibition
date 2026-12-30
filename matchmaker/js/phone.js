@@ -50,8 +50,12 @@ function render() {
   if (v === "confirm" && S.askStage !== "choose") v = "wait"; // 回答先出現在電視上，問完才滑到手機
   if (v === "prelude") {
     startPrelude();
-    if (pre.praying) v = "pray";
-  } else stopPrelude();
+    if (pre.praying || S.prayed) v = "pray";
+    if (S.wake) onWake();
+  } else {
+    stopPrelude();
+    woke = false;
+  }
   setView(v);
   document.body.classList.toggle("tap-next", !!S.tap);
   $("stepName").textContent = STEP[S.phase] ?? "";
@@ -120,11 +124,10 @@ document.querySelector('.view[data-for="prelude"]').addEventListener("click", (e
   if (performance.now() - pre.at > 600) nextLine();
 });
 
-// ───────── 拜拜：雙手合十夾住手機，靜止 3 秒 ─────────
+// ───────── 閉眼默念：觀眾按「閉上雙眼」，之後由工作人員在電視那邊按 Z 開始 ─────────
 let motionOk = false;
-const pray = { held: 0, holding: false, beta: null, still: 1, lastSensor: 0, sent: false };
 $("prayBtn").addEventListener("click", async () => {
-  // iPhone 要按一下按鈕，才能使用動作感測（擲筊也要用）
+  // iPhone 要按一下按鈕，才能使用動作感測（洗牌、擲筊都要用）
   try {
     if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
       motionOk = (await DeviceMotionEvent.requestPermission()) === "granted";
@@ -135,51 +138,22 @@ $("prayBtn").addEventListener("click", async () => {
   }
   clearTimeout(pre.timer);
   pre.praying = true;
-  Object.assign(pray, { held: 0, sent: false, startedAt: Date.now() });
-  $("prayRing").classList.remove("done");
-  $("prayTitle").innerHTML = "雙手合十<br>把手機夾在掌心";
-  $("praySub").textContent = "靜靜許一個願，等手機震動";
+  navigator.vibrate?.(60);
+  act("pray");
   render();
 });
-addEventListener("deviceorientation", (e) => {
-  if (e.beta == null) return;
-  pray.beta = e.beta;
-  pray.lastSensor = Date.now();
-});
-{
-  const hb = $("holdBtn");
-  const on = (e) => {
-    e.preventDefault();
-    pray.holding = true;
-    hb.classList.add("on");
-  };
-  const off = () => {
-    pray.holding = false;
-    hb.classList.remove("on");
-  };
-  hb.addEventListener("pointerdown", on);
-  hb.addEventListener("pointerup", off);
-  hb.addEventListener("pointercancel", off);
-  hb.addEventListener("pointerleave", off);
-}
+// 閉著眼睛的時候：安卓手機會像心跳一樣輕輕震（iPhone 不支援網頁震動，就安安靜靜的）
 setInterval(() => {
-  if (!pre.praying || pray.sent) return;
-  const sensing = Date.now() - pray.lastSensor < 1000;
-  // 手機直立（像夾在掌心）而且很穩
-  const upright = sensing && Math.abs(pray.beta) > 50;
-  const ok = pray.holding || (upright && pray.still < 1.5);
-  pray.held = ok ? pray.held + 0.1 : Math.max(0, pray.held - 0.25);
-  $("prayRing").style.setProperty("--p", Math.min(1, pray.held / 3));
-  if (!sensing && Date.now() - pray.startedAt > 1500) $("praySub").textContent = "感應不到動作，請按住下面的按鈕 3 秒";
-  if (pray.held >= 3) {
-    pray.sent = true;
-    navigator.vibrate?.([80, 60, 240]);
-    $("prayRing").classList.add("done");
-    $("prayTitle").textContent = "媒婆聽見了";
-    $("praySub").textContent = "請看電視";
-    act("pray");
-  }
-}, 100);
+  if (pre.praying && S && !S.wake && S.phase === "prelude") navigator.vibrate?.([30, 120, 30]);
+}, 1800);
+let woke = false;
+function onWake() {
+  if (woke) return;
+  woke = true;
+  navigator.vibrate?.([220]);
+  $("prayTitle").textContent = "睜開眼睛吧";
+  $("praySub").textContent = "請看電視";
+}
 
 // ───────── 小人影（手機上的） ─────────
 function paintSoul(cv, marks, t, s = 0.55) {
@@ -261,8 +235,6 @@ addEventListener("devicemotion", (e) => {
   const ag = e.accelerationIncludingGravity;
   const lin = a && a.x != null ? Math.hypot(a.x || 0, a.y || 0, a.z || 0) : null;
   const all = ag ? Math.hypot(ag.x || 0, ag.y || 0, ag.z || 0) : 0;
-  if (lin != null) pray.still = pray.still * 0.8 + lin * 0.2;
-  pray.lastSensor = Date.now();
   // 往上甩：一下很大的加速度
   if (S.phase === "throw" && ((lin != null && lin > 16) || all > 26)) fire("throw");
   // 洗牌：搖手機（越用力洗得越快）

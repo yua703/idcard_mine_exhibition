@@ -22,7 +22,7 @@ export const PRELUDE = [
   "或許是一位知你才情的夥伴，\n或許是一個願意與你同行的人。",
   "他未必遠在天邊，只是緣分未到。",
   "今日，就讓媒婆替你牽這一線。",
-  "請雙手合十，誠心祈求。"
+  "請雙手合十，閉上雙眼，\n在心中默念你的名字，\n與你想遇見的人。"
 ];
 
 // 信物：觀眾的經歷在心裡變成的東西。tag＝這個經歷代表的特質（用來抽牌、配對）。
@@ -140,8 +140,8 @@ export const num = (n) => NUM[n] ?? String(n);
  */
 export const DESIGNERS = [
   { id: "A", name: "齊悅", nick: "文昌帝君天崩開局穿越拯救我的段考成績", marks: ["umbrella", "flower", "match"], wish: "冒險", poem: "我習慣把大家顧好，想找一個會拉著我去冒險的人。", open: true },
-  { id: "B", name: "吳千佳", nick: "（暱稱二）", marks: ["feather", "knife", "key"], wish: "合作", poem: "我一個人走慣了，想找一個願意跟我一起想的人。", open: true },
-  { id: "C", name: "孔奕寧", nick: "（暱稱三）", marks: ["seed", "mirror", "sun"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
+  { id: "B", name: "吳千佳", nick: "輕舟已撞大冰山", marks: ["feather", "knife", "key"], wish: "合作", poem: "我一個人走慣了，想找一個願意跟我一起想的人。", open: true },
+  { id: "C", name: "孔奕寧", nick: "因禍得福巧克力", marks: ["seed", "mirror", "sun"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
 ];
 
 // 選人時，媒婆依候選人的身分介紹。
