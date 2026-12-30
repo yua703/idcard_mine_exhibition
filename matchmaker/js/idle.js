@@ -6,7 +6,9 @@
  *   - 三位組員輪流亮起來：輪到的人變紅色、他的紅線一條一條出現；另外兩位暗下去、紅線收起來。
  *   - 偶爾人群裡兩個路人之間也會連起一條紅線，豐富畫面。
  *
- * 素材：images/idle/bg.png（人群）、team0～2.png（三位組員沒被擋住的範圍）、idle.json（人頭和組員的位置）
+ * 素材（分三層，黑影才能往下沉、還是被前面的人擋住）：
+ *   images/idle/back.png（黑影那一排和後面的人）、fig0～2.png（三位組員）、front.png（前面的人）
+ *   ids.png（每一格是哪個灰色的人，用來讓連到紅線的人變亮）、idle.json（人頭和組員的位置）
  * 這些是用 art-source/人群/crowd_idle.py 產生的。
  */
 import { Pen } from "./pixel.js";
@@ -15,9 +17,12 @@ const KEY = "g18.matches";
 const TURN = 7; // 每位組員亮幾秒
 const IDS = ["A", "B", "C"]; // 對應 data.js DESIGNERS 的 id，左到右
 const RED = "#e0261c", RED_D = "#6a0c10", RED_L = "#ff6a5a";
+const SINK = 4; // 沒輪到的組員往下沉幾格
 
-let ready = false, bg = null, info = null;
-const team = []; // { red, dark }：每位組員上好色的圖
+let ready = false, back = null, front = null, info = null;
+const team = []; // { black, red, gray }：每位組員上好色的圖
+let idData = null; // 每一格是哪個人（編號＋1）
+const glowCache = new Map(); // 每個灰色的人變亮用的圖
 const load = (src) => new Promise((res) => {
   const im = new Image();
   im.onload = () => res(im);
@@ -36,8 +41,15 @@ function tint(im, color) {
 }
 if (typeof Image !== "undefined") {
   (async () => {
-    [bg, info] = await Promise.all([load("images/idle/bg.png"), fetch("images/idle/idle.json").then((r) => r.json())]);
-    const ims = await Promise.all([0, 1, 2].map((k) => load(`images/idle/team${k}.png`)));
+    let idsIm;
+    [back, front, idsIm, info] = await Promise.all([load("images/idle/back.png"), load("images/idle/front.png"), load("images/idle/ids.png"), fetch("images/idle/idle.json").then((r) => r.json())]);
+    const c = document.createElement("canvas");
+    c.width = idsIm.width;
+    c.height = idsIm.height;
+    const cg = c.getContext("2d");
+    cg.drawImage(idsIm, 0, 0);
+    idData = cg.getImageData(0, 0, c.width, c.height).data;
+    const ims = await Promise.all([0, 1, 2].map((k) => load(`images/idle/fig${k}.png`)));
     for (const im of ims) {
       // 紅色的身體加一點點質感：先塗紅，再疊一層暗紅的雜點
       const red = tint(im, RED);
@@ -47,10 +59,27 @@ if (typeof Image !== "undefined") {
         g.fillStyle = Math.random() < 0.5 ? "#b81a14" : "#ff3a2a";
         g.fillRect(Math.floor(Math.random() * im.width), Math.floor(Math.random() * im.height), 1, 1);
       }
-      team.push({ red, dark: tint(im, "#000000") });
+      team.push({ black: im, red, gray: tint(im, "#46464a") });
     }
     ready = true;
   })();
+}
+
+/** 某一個灰色的人變亮用的圖（只有他看得到的那些格子）。 */
+function glowOf(pid) {
+  if (glowCache.has(pid)) return glowCache.get(pid);
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 144;
+  const g = c.getContext("2d");
+  const img = g.createImageData(256, 144);
+  for (let i = 0; i < 256 * 144; i += 1) {
+    const v = idData[i * 4] + idData[i * 4 + 1] * 256;
+    if (v === pid + 1) img.data.set([255, 246, 236, 255], i * 4);
+  }
+  g.putImageData(img, 0, 0);
+  glowCache.set(pid, c);
+  return c;
 }
 
 // ───────── 配對紀錄 ─────────
@@ -136,28 +165,35 @@ export function drawIdle(g, t) {
     p.rect(0, 0, 256, 144, "#2c2c2e");
     return null;
   }
-  g.drawImage(bg, 0, 0);
+  g.drawImage(back, 0, 0);
   const turn = Math.floor(t / TURN) % 3;
   const u = t % TURN;
   const on = Math.min(1, u / 0.6) * Math.min(1, (TURN - u) / 0.6); // 淡入、淡出
-  // 沒輪到的兩位暗下去
+  // 三位組員：輪到的人站起來、變紅；另外兩位往下沉一點、變灰
   for (let k = 0; k < 3; k += 1) {
-    if (k === turn) continue;
-    g.globalAlpha = 0.55 * on;
-    g.drawImage(team[k].dark, 0, 0);
+    const lit = k === turn ? on : 0;
+    const sink = Math.round((1 - lit) * SINK);
+    g.drawImage(team[k].black, 0, sink);
+    g.globalAlpha = (1 - lit) * 0.75;
+    g.drawImage(team[k].gray, 0, sink);
+    g.globalAlpha = lit * (0.88 + 0.12 * Math.sin(t * 2.2));
+    g.drawImage(team[k].red, 0, sink);
+    g.globalAlpha = 1;
   }
-  // 輪到的那位亮紅色，輕輕呼吸
-  g.globalAlpha = on * (0.88 + 0.12 * Math.sin(t * 2.2));
-  g.drawImage(team[turn].red, 0, 0);
-  g.globalAlpha = 1;
-  // 他的紅線：一條一條長出來
+  g.drawImage(front, 0, 0);
+  // 他的紅線：一條一條長出來，連到的人也跟著亮起來
   const me = info.team[turn];
-  const tx = me.x, ty = me.top;
+  const tx = me.x, ty = me.top + Math.round((1 - on) * SINK);
   const list = matches[IDS[turn]];
   list.forEach((hi, i) => {
     const h = info.heads[hi];
     if (!h) return;
     const frac = Math.max(0, Math.min(1, (u - 0.5 - i * 0.18) / 0.5));
+    if (frac > 0) {
+      g.globalAlpha = on * frac * 0.32;
+      g.drawImage(glowOf(h.id), 0, 0);
+      g.globalAlpha = 1;
+    }
     string(p, h.x, h.y, tx, ty, t, frac, on);
     if (frac >= 1) {
       // 灰色的人頭頂上一個小結
@@ -175,6 +211,11 @@ export function drawIdle(g, t) {
     const e = t - pair.t0;
     const A = info.heads[pair.a], B = info.heads[pair.b];
     const fade = e < 3.2 ? 1 : Math.max(0, 1 - (e - 3.2) / 0.8);
+    // 連在一起的兩個路人也亮一點
+    g.globalAlpha = fade * Math.min(1, e / 0.8) * 0.3;
+    g.drawImage(glowOf(A.id), 0, 0);
+    g.drawImage(glowOf(B.id), 0, 0);
+    g.globalAlpha = 1;
     string(p, A.x, A.y, B.x, B.y, t, Math.min(1, e / 0.8), fade * 0.9);
     if (e > 4) pair = null;
   }
