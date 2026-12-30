@@ -133,7 +133,10 @@ body[data-view="prelude"] .top, body[data-view="pray"] .top { display: none; }
 .pre .red { color: #ff3b54; }
 @keyframes fadein { from { opacity: 0; transform: translateY(8px); } }
 /* 像對話遊戲那樣：畫面最下方一行小字，一閃一閃 */
-.tap { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 36px); margin: 0; text-align: center; color: #f4ecdc; font-size: 15px; letter-spacing: .3em; animation: blink 1.4s steps(2) infinite; }
+/* 導入時：「點一下繼續」放在螢幕正中間 */
+.tap { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; text-align: center; color: #f4ecdc; font-size: 15px; letter-spacing: .3em; padding-left: .3em; animation: blink 1.4s steps(2) infinite; }
+/* ▼ 放在字的正下方、置中 */
+.tap i, #tapNext i { display: block; font-style: normal; letter-spacing: 0; margin: 6px 0 0 -.3em; font-size: 12px; }
 @keyframes blink { 50% { opacity: .3; } }
 .big.pray { background: #8c1d2c; color: #ffe9a8; box-shadow: 0 4px 0 #4a0a14; }
 
@@ -166,4 +169,4 @@ body[data-view="prelude"] .top, body[data-view="pray"] .top { display: none; }
 #tapNext { display: none; position: fixed; inset: 0; z-index: 5; background: transparent; align-items: flex-end; justify-content: center; padding-bottom: calc(env(safe-area-inset-bottom) + 36px); }
 body.tap-next #tapNext { display: flex; }
 body.tap-next #busy { display: none; }
-#tapNext span { color: #f4ecdc; font-size: 15px; letter-spacing: .3em; text-shadow: 0 2px 0 #000; animation: blink 1.4s steps(2) infinite; }
+#tapNext span { display: block; text-align: center; color: #f4ecdc; font-size: 15px; letter-spacing: .3em; padding-left: .3em; text-shadow: 0 2px 0 #000; animation: blink 1.4s steps(2) infinite; }
