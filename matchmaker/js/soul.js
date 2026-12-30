@@ -238,8 +238,9 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   const { c, g: bg, img } = buffer(N);
   const d8 = img.data;
   d8.fill(0);
-  // 裂開：以頭的下方為支點，左半邊往左倒、右半邊往右倒，中間的縫露出顏色
-  const theta = 0.52 * crackA;
+  // 裂開：以頭的下方為支點，左半邊往左倒、右半邊往右倒。
+  // 像一顆球被剖開：上面裂出一個 V 字開口（看得到後面），兩半的切面露出這個人的顏色。
+  const theta = 0.5 * crackA;
   const PIVY = 0.85 * R;
   const cT = Math.cos(theta), sT = Math.sin(theta);
   const jag = (yy) => (Math.sin(yy * 0.9) > 0 ? 1 : -1) * 1.1 * Math.max(1, s);
@@ -249,64 +250,86 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
     const rx = x, ry = y - PIVY;
     return [rx * cT - dir * ry * sT, dir * rx * sT + ry * cT + PIVY];
   };
+  // 切面的寬度：像半圓形的剖面，中間最寬、上下收窄；倒得越開看到越多
+  const faceW = (ly) => R * 1.1 * sT * Math.sqrt(Math.max(0, 1 - (ly / (R * 1.05)) ** 2)) + (sT > 0.05 ? 1 : 0);
+  const faceCol = (ly, k, side) => {
+    const v = 0.58 + 0.2 * Math.sin((ly * 0.3) / Math.max(0.5, s) - t * 2.5) + 0.12 * (1 - k) - (side < 0 ? 0.14 : 0) + 0.1 * bright;
+    return rc(Math.max(1.01 / RL, Math.min(0.999, v)));
+  };
+
+  // 第一輪：算出頭上每一格是透明、黑色、還是有顏色
+  const kind = new Uint8Array(N * N); // 0 透明　1 黑　2 有顏色
+  const cols = new Array(N * N);
   for (let y = 0; y < N; y += 1) {
-    const dyRaw = y - oy + 0.5;
+    const dy = y - oy + 0.5;
     for (let x = 0; x < N; x += 1) {
-      let dx = x - ox + 0.5, dy = dyRaw;
-      let col = undefined;
+      const dx = x - ox + 0.5;
+      const i = y * N + x;
       if (cracked) {
         const [lx, ly] = unrot(dx, dy, 1);
-        const [rx2, ry2] = unrot(dx, dy, -1);
-        if (lx < jag(ly) && inside(lx, ly)) {
-          dx = lx;
-          dy = ly;
-        } else if (rx2 >= jag(ry2) && inside(rx2, ry2)) {
-          dx = rx2;
-          dy = ry2;
-        } else if (dy < PIVY && Math.hypot(dx, dy) < R * 1.15 && Math.abs(dx) < (PIVY - dy) * Math.tan(theta) + 1.5) {
-          // 縫裡：越深處越亮，顏色往上流
-          const depth = 1 - Math.abs(dx) / ((PIVY - dy) * Math.tan(theta) + 1.5);
-          const v = 0.4 + 0.3 * depth + 0.25 * Math.sin(dy * 0.3 / Math.max(0.5, s) - t * 3) + 0.12 * bright;
-          col = v > 1 / RL ? rc(Math.min(0.999, v)) : INK;
-        } else continue;
+        const [rx, ry] = unrot(dx, dy, -1);
+        const inL = inside(lx, ly), inR = inside(rx, ry);
+        const jl = jag(ly), jr = jag(ry);
+        if (inL && lx < jl) kind[i] = 1; // 左半邊
+        else if (inR && rx >= jr) kind[i] = 1; // 右半邊
+        else if (inL && lx - jl < faceW(ly)) {
+          kind[i] = 2; // 左半邊的切面（比較亮）
+          cols[i] = faceCol(ly, (lx - jl) / faceW(ly), 1);
+        } else if (inR && jr - rx < faceW(ry)) {
+          kind[i] = 2; // 右半邊的切面（比較暗）
+          cols[i] = faceCol(ry, (jr - rx) / faceW(ry), -1);
+        }
+        continue;
       }
       const d = Math.hypot(dx, dy);
-      if (col === undefined) {
-        if (d > R * 2.3) continue;
-        const ang = Math.atan2(dy, dx);
-        const rad = radAt(ang, dy);
-        if (d <= rad) {
-          col = cracked ? INK : colorAt(dx, dy, d, rad, ang) ?? INK;
-        } else if (fireG > 0) {
-          // 火焰：邊緣有顏色的地方往外冒火（頭的形狀不變），火也是這個人的顏色
-          let ev = 0;
-          if (cracked) {
-            // 火從裂縫的開口冒出來
-            const ex = Math.cos(ang) * rad, ey = Math.sin(ang) * rad;
-            ev = ey < 0 && Math.abs(ex) < (PIVY - ey) * Math.tan(theta) + 3 ? 0.9 : 0;
-          } else {
-            for (const f of [0.92, 0.8, 0.65]) {
-              const er = rad * f;
-              const cc = colorAt(Math.cos(ang) * er, Math.sin(ang) * er, er, rad, ang);
-              if (cc) {
-                ev = 0.9;
-                break;
-              }
+      if (d > R * 2.3) continue;
+      const ang = Math.atan2(dy, dx);
+      const rad = radAt(ang, dy);
+      if (d > rad) continue;
+      const cc = colorAt(dx, dy, d, rad, ang);
+      kind[i] = cc ? 2 : 1;
+      cols[i] = cc;
+    }
+  }
+
+  // 第二輪：畫出來。火柴的話，有顏色的地方像著火一樣扭動、往上竄
+  const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 0 : kind[y * N + x]);
+  const S1 = Math.max(1, s);
+  for (let y = 0; y < N; y += 1) {
+    for (let x = 0; x < N; x += 1) {
+      const i = y * N + x;
+      let k = kind[i], col = k === 2 ? cols[i] : k === 1 ? INK : null;
+      if (fireG > 0) {
+        // 扭動：每一排一起左右晃、往下取樣（看起來就是整團往上竄）
+        const wob = Math.round((Math.sin((y * 0.32) / S1 + t * 7) * 1.4 + Math.sin((y * 0.71) / S1 - t * 11) * 0.7) * S1);
+        const lift = Math.round((0.5 + 0.5 * Math.sin((x * 0.25) / S1 + t * 6)) * 1.5 * S1);
+        const core = at(x + wob, y + lift) === 2;
+        // 外面那一層火：往上竄的高度沿著 x 慢慢起伏
+        const F = R * 0.7 * fireG * (0.55 + 0.3 * Math.sin((x * 0.28) / S1 + t * 6) + 0.18 * Math.sin((x * 0.6) / S1 - t * 9));
+        let q = -1;
+        if (!core) {
+          // 旁邊有火芯：外面包一圈火
+          const R2 = Math.round(2 * S1);
+          for (let o = 1; o <= R2 && q < 0; o += 1) if (at(x + wob - o, y + lift) === 2 || at(x + wob + o, y + lift) === 2 || at(x + wob, y + lift - o) === 2) q = 0.15;
+        }
+        if (!core && q < 0) {
+          for (let st = 1; st <= 6; st += 1) {
+            const sy = Math.round(y + (F * st) / 6);
+            const sw = Math.round(wob * (0.8 + st * 0.12));
+            if (at(x + sw, sy) === 2 || at(x + sw - 1, sy) === 2 || at(x + sw + 1, sy) === 2) {
+              q = st / 6;
+              break;
             }
           }
-          if (!ev) continue;
-          const F = R * 0.9 * fireG * (0.55 + 0.45 * Math.sin(t * 9 + ang * 7)) * (0.6 + 0.5 * Math.max(0, -Math.sin(ang)));
-          const out = d - rad;
-          if (out > F || Math.sin(t * 13 + ang * 17 + out * 0.6) < -0.65) continue;
-          const qf = out / F;
-          col = rc(Math.max(1.01 / RL, 0.999 - qf * 0.75)); // 根部最亮，往尖端越暗
-        } else continue;
+        }
+        if (core) col = rc(0.46); // 火的芯：深色、一整片
+        else if (q > 0) col = rc(q > 0.8 ? 0.7 : 0.86); // 外面的火：亮色，尖端暗一點
       }
-      const i = (y * N + x) * 4;
-      d8[i] = col[0];
-      d8[i + 1] = col[1];
-      d8[i + 2] = col[2];
-      d8[i + 3] = 255;
+      if (!col) continue;
+      d8[i * 4] = col[0];
+      d8[i * 4 + 1] = col[1];
+      d8[i * 4 + 2] = col[2];
+      d8[i * 4 + 3] = 255;
     }
   }
   bg.putImageData(img, 0, 0);
