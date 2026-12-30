@@ -107,7 +107,10 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       const up = Math.max(0, -Math.sin(ang));
       r += R * 0.3 * up ** 2 * (0.55 + 0.45 * Math.sin(t * 4.5 + ang * 6)) * (n < 2 ? 1 : 0.5);
     }
-    if (knifeG) r += R * 0.75 * knifeG * Math.max(0, Math.cos(5 * (ang - 0.3))) ** 14; // 五根大尖刺
+    if (knifeG) {
+      // 三根尖刺：一根往上，兩根往兩側斜上
+      for (const a0 of [-Math.PI / 2, -Math.PI / 2 - 1.05, -Math.PI / 2 + 1.05]) r += R * 0.72 * knifeG * Math.max(0, Math.cos(ang - a0)) ** 60;
+    }
     if (chainG) {
       r *= 1 + 0.07 * chainG;
       r *= 1 - 0.34 * chainG * Math.exp(-(((dy - bandY) / (R * 0.16)) ** 2));
@@ -120,9 +123,13 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
     const pal = d < wipe ? newPal : oldPal;
     const q = 20 / R;
     if (knifeG > 0) {
-      // 由內往外一圈一圈擴散
-      const v = (d / rad) * 3.2 - tt * 1.4;
-      return frac(v) < 0.5 ? pal[(Math.floor(v) % pal.length + pal.length) % pal.length] : null;
+      // 一次只有一道波，從中心慢慢擴散到邊緣消失，像傷口一陣一陣地痛
+      const ph = frac(t / 2.6);
+      const front = ph * 1.15; // 波走到哪裡（0＝中心，1＝邊緣）
+      const r0 = d / rad;
+      const band = 0.16 * (1 - ph * 0.5);
+      if (Math.abs(r0 - front) > band || ph > 0.85 || front < 0.3) return null; // 太靠中心時先不顯示（不然像一顆眼珠）
+      return pal[(Math.floor(ph * pal.length * 0.999 + (r0 - front > 0 ? 1 : 0)) % pal.length + pal.length) % pal.length];
     }
     if (L.outer === "chain" && chainG > 0) {
       // 只從被勒住的地方往外擴散
