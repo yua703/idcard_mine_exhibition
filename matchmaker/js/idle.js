@@ -98,11 +98,41 @@ function save() {
   } catch {}
 }
 
+// 一開場就固定連好的紅線（每位組員 1～3 條），之後體驗者配對到的再一條一條加上去
+const BASE_COUNT = { A: 2, B: 1, C: 3 };
+let base = null;
+function baseLinks() {
+  if (base || !info) return base ?? { A: [], B: [], C: [] };
+  // 固定的亂數：每次打開都是同一批人，不會每次換
+  let seed = 18;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const n = info.heads.length;
+  const pool = [...Array(n).keys()].filter((i) => !nearQR(i));
+  base = { A: [], B: [], C: [] };
+  for (const id of IDS) {
+    for (let k = 0; k < BASE_COUNT[id]; k += 1) {
+      // 盡量挑離彼此遠一點的人，線才不會擠成一團
+      let best = -1, bestD = -1;
+      for (let tries = 0; tries < 40; tries += 1) {
+        const c = pool[Math.floor(rnd() * pool.length)];
+        if (Object.values(base).flat().includes(c)) continue;
+        const me = info.team[IDS.indexOf(id)];
+        if (Math.abs(info.heads[c].x - me.x) < 24) continue; // 不要挑就站在組員旁邊的人，線太短看不出來
+        const d = Math.min(999, ...Object.values(base).flat().map((o) => Math.abs(info.heads[o].x - info.heads[c].x)));
+        if (d > bestD) (bestD = d), (best = c);
+      }
+      if (best >= 0) base[id].push(best);
+    }
+  }
+  return base;
+}
+const linksOf = (id) => [...baseLinks()[id], ...(matches[id] ?? [])];
+
 /** 有人跟組員配對成功：在人群裡挑一個還沒被連過的灰色的人，連一條紅線到這位組員。 */
 export function recordMatch(designerId) {
   if (!IDS.includes(designerId)) return;
   const n = info?.heads.length ?? 60;
-  const used = new Set([...matches.A, ...matches.B, ...matches.C]);
+  const used = new Set(IDS.flatMap(linksOf));
   const free = [...Array(n).keys()].filter((i) => !used.has(i) && !nearQR(i));
   const pool = free.length ? free : [...Array(n).keys()];
   matches[designerId].push(pool[Math.floor(Math.random() * pool.length)]);
@@ -112,7 +142,7 @@ export function clearMatches() {
   matches = { A: [], B: [], C: [] };
   save();
 }
-export const matchCount = (id) => matches[id]?.length ?? 0;
+export const matchCount = (id) => linksOf(id).length;
 
 // QR code 擋住的地方（中間偏下），那裡的人頭不拿來連線
 const QR_BOX = { x: 96, y: 80, w: 64, h: 64 };
@@ -188,7 +218,7 @@ export function drawIdle(g, t) {
   // 他的紅線：一條一條長出來，連到的人也跟著亮起來
   const me = info.team[turn];
   const tx = me.x, ty = me.top + Math.round((1 - on) * SINK);
-  const list = matches[IDS[turn]];
+  const list = linksOf(IDS[turn]);
   list.forEach((hi, i) => {
     const h = info.heads[hi];
     if (!h) return;
