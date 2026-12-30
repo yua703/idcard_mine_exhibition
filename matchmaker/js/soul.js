@@ -113,7 +113,9 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   let amp = [1, 0.7, 0.35, 0.3][n];
   const knifeG = L.outer === "knife" ? (anim("knife") ? clamp((u - 0.6) / 0.5) : 1) : 0;
   const chainG = L.outer === "chain" ? (anim("chain") ? clamp((u - 0.3) / 0.8) : 1) : 0;
-  const cracked = L.outer === "mirror" && !(anim("mirror") && u < 0.55);
+  // 碎鏡：頭從上面裂成 V 字，左右兩半往外倒開（0＝還沒裂，1＝完全裂開）
+  const crackA = L.outer === "mirror" ? (anim("mirror") ? easeOut(clamp((u - 0.55) / 0.4)) : 1) : 0;
+  const cracked = crackA > 0;
   amp *= 1 - 0.8 * knifeG;
   const bandY = -0.12 * R; // 鎖鏈勒住頭的高度
   // 第一段剛選完：新顏色從頭的中間往外換過去
@@ -223,29 +225,37 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   const { c, g: bg, img } = buffer(N);
   const d8 = img.data;
   d8.fill(0);
-  const gapW = 2.6 * Math.max(1, s);
-  const crackX = (dy, i) => (i ? 0.3 : -0.24) * R + (Math.sin(dy * 0.5 + i * 1.7) > 0 ? 1.4 : -1.4) * s;
-  const OFF = [[-1.8 * s, -1 * s], [0, 0], [1.8 * s, 1 * s]];
+  // 裂開：以頭的下方為支點，左半邊往左倒、右半邊往右倒，中間的縫露出顏色
+  const theta = 0.52 * crackA;
+  const PIVY = 0.85 * R;
+  const cT = Math.cos(theta), sT = Math.sin(theta);
+  const jag = (yy) => (Math.sin(yy * 0.9) > 0 ? 1 : -1) * 1.1 * Math.max(1, s);
+  const inside = (x, y) => Math.hypot(x, y) <= radAt(Math.atan2(y, x), y);
+  const unrot = (x, y, dir) => {
+    // 把畫面上的點轉回「還沒倒開」時的位置（dir＝1 左半邊，-1 右半邊）
+    const rx = x, ry = y - PIVY;
+    return [rx * cT - dir * ry * sT, dir * rx * sT + ry * cT + PIVY];
+  };
   for (let y = 0; y < N; y += 1) {
     const dyRaw = y - oy + 0.5;
     for (let x = 0; x < N; x += 1) {
       let dx = x - ox + 0.5, dy = dyRaw;
       let col = undefined;
       if (cracked) {
-        // 裂成三塊，塊和塊之間的縫裡才有顏色（縫的中間最亮）
-        const e1 = Math.abs(dx - crackX(dy, 0)), e2 = Math.abs(dx - crackX(dy, 1));
-        const e = Math.min(e1, e2);
-        if (e < gapW) {
-          const d = Math.hypot(dx, dy);
-          if (d < radAt(Math.atan2(dy, dx), dy) + 1) {
-            const v = (1 - e / gapW) * (0.72 + 0.28 * Math.sin(dy * 0.35 - t * 3)) + 0.12 * bright;
-            col = v > 1 / RL ? rc(Math.min(0.999, v)) : INK;
-          } else continue;
-        } else {
-          const piece = dx < crackX(dy, 0) ? 0 : dx < crackX(dy, 1) ? 1 : 2;
-          dx -= OFF[piece][0];
-          dy -= OFF[piece][1];
-        }
+        const [lx, ly] = unrot(dx, dy, 1);
+        const [rx2, ry2] = unrot(dx, dy, -1);
+        if (lx < jag(ly) && inside(lx, ly)) {
+          dx = lx;
+          dy = ly;
+        } else if (rx2 >= jag(ry2) && inside(rx2, ry2)) {
+          dx = rx2;
+          dy = ry2;
+        } else if (dy < PIVY && Math.hypot(dx, dy) < R * 1.15 && Math.abs(dx) < (PIVY - dy) * Math.tan(theta) + 1.5) {
+          // 縫裡：越深處越亮，顏色往上流
+          const depth = 1 - Math.abs(dx) / ((PIVY - dy) * Math.tan(theta) + 1.5);
+          const v = 0.4 + 0.3 * depth + 0.25 * Math.sin(dy * 0.3 / Math.max(0.5, s) - t * 3) + 0.12 * bright;
+          col = v > 1 / RL ? rc(Math.min(0.999, v)) : INK;
+        } else continue;
       }
       const d = Math.hypot(dx, dy);
       if (col === undefined) {
@@ -258,9 +268,9 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
           // 火焰：邊緣有顏色的地方往外冒火（頭的形狀不變），火也是這個人的顏色
           let ev = 0;
           if (cracked) {
+            // 火從裂縫的開口冒出來
             const ex = Math.cos(ang) * rad, ey = Math.sin(ang) * rad;
-            const e = Math.min(Math.abs(ex - crackX(ey, 0)), Math.abs(ex - crackX(ey, 1)));
-            ev = e < gapW * 1.5 ? 0.9 : 0;
+            ev = ey < 0 && Math.abs(ex) < (PIVY - ey) * Math.tan(theta) + 3 ? 0.9 : 0;
           } else {
             for (const f of [0.92, 0.8, 0.65]) {
               const er = rad * f;
@@ -293,20 +303,25 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   // ── 第二層：外形的道具 ──
   if (L.outer === "knife") drawKnife(p, g, cx, by, hy, R, S, t, anim("knife") ? u : 9);
   if (L.outer === "chain") drawChains(p, cx, by, hx, hy, R, S, 1, anim("chain") ? u : 9);
-  if (cracked) {
-    // 身體也裂開，縫裡是這個人的顏色
-    const pts = [[cx - R * 0.1, by - R * 1.4], [cx + R * 0.2, by - R * 1.1], [cx - R * 0.15, by - R * 0.75], [cx + R * 0.25, by - R * 0.4], [cx, by]];
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      p.line(pts[i][0] - 1, pts[i][1], pts[i + 1][0] - 1, pts[i + 1][1], rampHex[2]);
-      p.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], flowHex(i));
-      p.line(pts[i][0] + 1, pts[i][1], pts[i + 1][0] + 1, pts[i + 1][1], rampHex[2]);
+  if (cracked && L.persona !== "key") {
+    // 身體也從下面裂開，裂縫越往下越寬，裡面是這個人的顏色（選了鑰匙之後，這些顏色會變成鑰匙孔）
+    const apex = by - R * 1.0, xc = cx + R * 0.08;
+    for (let yy = Math.round(apex); yy < by; yy += 1) {
+      const f = (yy - apex) / (by - apex);
+      const w = f * R * 0.5 * crackA + (Math.sin(yy * 0.9) > 0 ? 1 : 0);
+      const x0 = xc + Math.sin(yy * 0.45) * 1.2;
+      for (let xx = Math.round(x0 - w); xx <= Math.round(x0 + w); xx += 1) {
+        const v = 0.42 + 0.3 * (1 - Math.abs(xx - x0) / (w + 0.5)) + 0.22 * Math.sin(yy * 0.4 - t * 3);
+        const c2 = rc(Math.min(0.999, Math.max(1.01 / RL, v)));
+        p.px(xx, yy, `rgb(${c2[0]},${c2[1]},${c2[2]})`);
+      }
     }
-    p.line(cx + R * 0.2, by - R * 1.1, cx + R * 0.9, by - R * 0.9, flowHex(3));
-    p.line(cx - R * 0.15, by - R * 0.75, cx - R * 1.0, by - R * 0.6, flowHex(1));
+    // 旁邊的小碎片
+    for (const [ox2, oy2] of [[-0.55, -0.55], [-0.45, -0.25], [0.7, -0.05]]) p.rect(cx + R * ox2, by + R * oy2, Math.max(1, S), 2 * S, rampHex[RL - 2]);
   }
 
   // ── 第三層：人格 ──
-  if (L.persona === "key") drawKeyhole(p, g, cx, by, hx, hy, R, S, t, anim("key") ? u : 9, rampHex.slice(2));
+  if (L.persona === "key") drawKeyhole(p, g, cx, by, hx, hy, R, S, t, anim("key") ? u : 9, rc, RL);
   if (L.persona === "flower") {
     // 花瓣往四周飄（這個人的亮色）
     for (let i = 0; i < 16; i += 1) {
@@ -392,44 +407,78 @@ function drawChains(p, cx, by, hx, hy, R, S, k, u) {
   for (let i = 0; i <= 10; i += 1) link(hx - w + (i / 10) * w * 2, yy, i);
 }
 
-/** 鑰匙孔：先是彩色，下一秒變黑，彩色像液體一樣往外潑散。 */
-function drawKeyhole(p, g, cx, by, hx, hy, R, S, t, u, pal) {
-  const kx = cx, ky = by - R * 1.0;
-  const r = R * 0.22;
-  const colored = u < 1.0;
-  const fill = (yy, i) => (colored ? pal[(Math.floor(yy * 0.4 - t * 6) % pal.length + pal.length) % pal.length] : "#000000");
-  p.disc(kx, ky, r + 1, colored ? pal.at(-1) : pal[0]);
-  p.disc(kx, ky, r, fill(0));
-  for (let j = 0; j < R * 0.45; j += 1) {
-    const hw = r * 0.5 + (j / (R * 0.45)) * r * 0.6;
-    p.rect(kx - hw - 1, ky + r * 0.6 + j, hw * 2 + 2, 1, colored ? pal.at(-1) : pal[0]);
-    p.rect(kx - hw, ky + r * 0.6 + j, hw * 2, 1, fill(j));
-  }
-  // 潑出去的液體：變黑那一下一大片，之後一直慢慢往外散
-  const drops = (count, life0, speed, size) => {
-    for (let i = 0; i < count; i += 1) {
-      const life = (life0 + i / count) % 1;
-      const a = i * 2.39996;
-      const fromHead = i % 3 !== 0;
-      const ox = fromHead ? hx : kx, oy = fromHead ? hy : ky;
-      const dist = (fromHead ? R * 0.8 : r) + life * R * speed;
-      const x = ox + Math.cos(a) * dist, y = oy + Math.sin(a) * dist + life * life * R * 0.4;
-      const sz = Math.max(1, Math.round(size * (1 - life) * S));
-      p.disc(x, y, sz, pal[i % pal.length]);
+/**
+ * 鑰匙孔：身上的顏色先變成一個彩色的鑰匙孔，下一秒顏色炸出來，
+ * 變成一大片一大片潑濺的顏料（身上、頭上、四周），鑰匙孔變成黑色。
+ */
+const SPLATS = [
+  // [相對位置 x, y（R 的倍數，以鑰匙孔為準）, 大小, 種子]
+  [-0.95, -0.05, 0.55, 1], [0.95, 0.05, 0.62, 2], [-0.15, 0.35, 0.42, 3], [0.35, -0.45, 0.35, 4],
+  [1.75, -0.2, 0.22, 5], [-1.7, -0.1, 0.2, 6],
+  // 頭上
+  [-0.35, -2.45, 0.72, 7], [-1.25, -3.2, 0.18, 8], [0.95, -2.9, 0.16, 9]
+];
+const h1 = (n) => ((Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1;
+
+function splat(p, x0, y0, r, seed, rc, RL) {
+  // 不規則的潑濺形狀：幾個圓圓的瓣，再加幾根長長的尖
+  const lobes = 9;
+  const shape = (ang) => {
+    let rr = r * 0.55;
+    for (let k = 0; k < lobes; k += 1) {
+      const a0 = (k / lobes) * Math.PI * 2 + h1(seed * 10 + k) * 0.6;
+      let da = Math.abs(ang - a0) % (Math.PI * 2);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      const len = h1(seed * 20 + k) > 0.78 ? r * (0.9 + h1(seed + k) * 0.5) : r * (0.25 + h1(seed * 3 + k) * 0.3);
+      rr = Math.max(rr, r * 0.55 + len * Math.max(0, 1 - da / 0.45) ** 1.1);
     }
+    return rr;
   };
-  if (u >= 1.0 && u < 2.4) {
-    const v = (u - 1.0) / 1.4;
-    for (let i = 0; i < 26; i += 1) {
-      const a = i * 2.39996;
-      const fromHead = i % 3 !== 0;
-      const ox = fromHead ? hx : kx, oy = fromHead ? hy : ky;
-      const dist = R * (0.6 + easeOut(v) * 2.0);
-      const sz = Math.max(1, Math.round(3 * (1 - v) * S));
-      p.disc(ox + Math.cos(a) * dist, oy + Math.sin(a) * dist * 0.85 + v * v * R * 0.5, sz, pal[i % pal.length]);
+  const M = Math.ceil(r * 2.2);
+  for (let yy = -M; yy <= M; yy += 1) {
+    for (let xx = -M; xx <= M; xx += 1) {
+      const d = Math.hypot(xx, yy);
+      const sh = shape(Math.atan2(yy, xx));
+      if (d > sh) continue;
+      const v = d / sh < 0.55 ? 0.82 : 0.62; // 兩個色調就好，像潑上去的顏料
+      const c = rc(Math.max(1.01 / RL, Math.min(0.999, v)));
+      p.px(x0 + xx, y0 + yy, `rgb(${c[0]},${c[1]},${c[2]})`);
     }
   }
-  if (u >= 1.0) drops(10, t * 0.3, 1.4, 2.2);
+}
+
+function drawKeyhole(p, g, cx, by, hx, hy, R, S, t, u, rc, RL) {
+  const kx = cx, ky = by - R * 0.95;
+  const r = R * 0.32;
+  const colored = u < 1.0;
+  const fillAt = (yy) => {
+    if (!colored) return "#000000";
+    const c = rc(Math.min(0.999, 0.55 + 0.35 * Math.sin(yy * 0.5 - t * 5)));
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  };
+  // 炸出來的潑濺顏料（炸完之後就留在那裡）
+  if (u >= 1.0) {
+    const k = easeOut(clamp((u - 1.0) / 0.3));
+    for (const [sx, sy, sr, seed] of SPLATS) splat(p, Math.round(kx + sx * R * k), Math.round(ky + sy * R * (sy < -1 ? 1 : k)), Math.max(1, sr * R * k), seed, rc, RL);
+  }
+  // 鑰匙孔
+  p.disc(kx, ky, r, fillAt(0));
+  for (let j = 0; j < R * 0.6; j += 1) {
+    const hw = r * 0.45 + (j / (R * 0.6)) * r * 0.5;
+    p.rect(kx - hw, ky + r * 0.7 + j, hw * 2, 1, fillAt(j));
+  }
+  // 炸開那一下：顏色一滴一滴飛出去
+  if (u >= 1.0 && u < 2.2) {
+    const v = (u - 1.0) / 1.2;
+    g.globalAlpha = 1 - v;
+    for (let i = 0; i < 10; i += 1) {
+      const a = i * 2.39996;
+      const dist = R * (0.9 + easeOut(v) * 2.2);
+      const c = rc(0.72);
+      p.disc(kx + Math.cos(a) * dist, ky + Math.sin(a) * dist * 0.8 + v * v * R * 0.6, Math.max(1, Math.round(2 * (1 - v) * S)), `rgb(${c[0]},${c[1]},${c[2]})`);
+    }
+    g.globalAlpha = 1;
+  }
 }
 
 /** 信物的小圖示（中心在 x,y，大約 12×12，s 是倍率）。 */
