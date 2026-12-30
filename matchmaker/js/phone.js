@@ -52,6 +52,7 @@ function render() {
     if (pre.praying) v = "pray";
   } else stopPrelude();
   setView(v);
+  document.body.classList.toggle("tap-next", !!S.tap);
   $("stepName").textContent = STEP[S.phase] ?? "";
   document.body.classList.toggle("is-busy", !!S.busy && !["prelude", "memory", "reveal", "cut", "bye"].includes(S.phase));
 
@@ -74,6 +75,13 @@ function render() {
     $("throwTitle").textContent = S.resText ? (S.resText === "聖筊" ? "聖筊！成了！" : S.resText) : "神明正在決定……";
   }
 }
+
+// ───────── 點一下聽下一句 ─────────
+$("tapNext").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  navigator.vibrate?.(10);
+  act("next");
+});
 
 // ───────── 導入：黑底白字，一句一句 ─────────
 const pre = { on: false, i: 0, at: 0, timer: 0, praying: false };

@@ -6,7 +6,7 @@
  */
 import { Pen } from "./pixel.js";
 import { boothImg, boothReady } from "./art.js";
-import { drawSoul, soulAnchor, soulWrist } from "./soul.js";
+import { drawSoul, soulAnchor } from "./soul.js";
 
 export const BG = "#120c10";
 // 鏡框外緣、鏡面、人影的位置（256×144 的像素座標）
@@ -120,15 +120,6 @@ export function drawFrame(p, ox, oy, t) {
   ornament(p, tx, Y + h - 3);
   ornament(p, X + 3, Y + h / 2);
   ornament(p, X + w - 4, Y + h / 2);
-  // 一道光從左上掃到右下（大約每 6 秒一次）
-  const u = ((t % 6) / 1.4) * (w + h);
-  if (u < w + h) {
-    for (let k = 0; k < 3; k += 1) {
-      const d = u - k * 2;
-      if (d < w) p.px(X + d, Y, GOLD.hi), p.px(X + d, Y + 1, "#fffbe0");
-      else if (d < w + h) p.px(X + w - 1, Y + d - w, GOLD.hi);
-    }
-  }
 }
 
 // ───────── 鏡面 ─────────
@@ -237,10 +228,6 @@ export function drawMirrorScene(p, t, { marks = [], hitAt = -99, glow = 0 } = {}
   g.clip();
   const sp = soulSpot(t);
   drawSoul(g, sp.x, sp.by, t, marks, { s: sp.s, hitAt, metal: true, rim: "#8a2ab0" });
-  // 手腕上綁的紅線圈
-  const w = soulWrist(sp.x, sp.by, sp.s);
-  p.oval(w.x - 4, w.y - 3, 5, 2, "#ff1e2e");
-  p.oval(w.x - 4, w.y - 3, 3, 1, "#120c10");
   if (glow > 0) {
     g.globalAlpha = glow * 0.5;
     p.rect(GLASS.x, GLASS.y + oy, GLASS.w, GLASS.h, "#fff6e0");
@@ -248,8 +235,19 @@ export function drawMirrorScene(p, t, { marks = [], hitAt = -99, glow = 0 } = {}
   }
   g.restore();
 
-  // 紅線從人影的手腕穿出鏡框，往右下延伸到畫面外（連到觀眾）
-  thick(p, curve([w.x, w.y - 2], [w.x + 24, w.y + 10], [210, 104], [262, 112], t, 28, 1.4), "#ff1e2e", "#5a0a14");
+  // 鏡中人的右手伸出來，放在鏡框下緣；手腕綁著紅線，紅線往右下延伸到畫面外（連到觀眾）
+  const hx = 146, hy = FRAME.y + FRAME.h - 4 + oy;
+  p.oval(hx, hy, 12, 5, "#8a2ab0");
+  p.oval(hx, hy, 11, 4, "#0a0610");
+  p.rect(hx - 10, hy - 6, 9, 3, "#0a0610");
+  p.px(hx - 11, hy - 5, "#8a2ab0");
+  // 綁在手腕上的紅線：繞兩圈，打一個結
+  p.rect(hx - 5, hy - 5, 2, 10, "#ff1e2e");
+  p.rect(hx - 2, hy - 5, 2, 10, "#ff1e2e");
+  p.px(hx - 3, hy - 6, "#ff7a84");
+  p.rect(hx - 4, hy - 8, 2, 3, "#ff1e2e");
+  p.rect(hx - 2, hy - 9, 2, 2, "#ff1e2e");
+  thick(p, curve([hx - 2, hy + 4], [hx + 10, hy + 14], [214, 108], [262, 112], t, 28, 1.4), "#ff1e2e", "#5a0a14");
 
   // 雙手扶著鏡框兩邊
   hand(p, FRAME.x - 1, 58 + oy + b.left - b.mirror, 1);

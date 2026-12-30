@@ -59,7 +59,7 @@ export function soulAnchor(id, cx, by, s = 1) {
 }
 
 // 流動金屬（鏡子裡的人影）：底是黑的，紅、橘、藍、青像液態金屬的反光一樣流過去
-const METAL = ["#ff2a2a", "#ff8a1e", "#2a2ad8", "#3ad8f0", "#ff2a2a", "#2a2ad8"];
+const METAL = ["#ff2a2a", "#ff8a1e", "#2a2ad8", "#3ad8f0"];
 
 export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99, metal = false, rim = RIM } = {}) {
   const p = new Pen(g);
@@ -112,18 +112,24 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99, metal =
         rad += R * 0.6 * up ** 3 * (0.7 + 0.3 * Math.sin(t * 11 + ang * 9));
       }
       if (squeeze) rad *= 0.9 + 0.1 * Math.abs(Math.cos(ang * 4 + tt));
+      if (metal) {
+        const up = Math.max(0, -Math.sin(ang));
+        rad += R * 0.32 * up ** 2 * (0.55 + 0.45 * Math.sin(t * 4.5 + ang * 6));
+      }
       if (d > rad) continue;
       const i = (y * N + x) * 4;
       let col;
       if (metal) {
-        // 黑色為底，反光的地方才有顏色；邊緣一圈淡淡的反光
+        // 黑色為底，大片大片的顏色像火焰一樣往上流，顏色也慢慢換
         const q = 20 / R;
-        const v = Math.sin(dx * 0.16 * q + tt * 1.3) + Math.sin(dy * 0.14 * q - tt * 1.1) + Math.sin((dx - dy) * 0.11 * q + tt * 0.8) + 0.6 * Math.sin(d * 0.2 * q - tt * 1.6);
-        const f = v * 0.9 + 6;
-        const band = f - Math.floor(f);
-        if (band < 0.22) col = palRGB[Math.floor(f) % pal.length];
-        else if (band < 0.27 && v > 1.5) col = WHITE;
-        else if (d > rad - 1.2 * Math.max(1, s) && Math.sin(ang * 3 + tt) > 0.3) col = palRGB[(Math.floor(ang * 2 + 20) + 1) % pal.length];
+        const X = dx * q, Y = dy * q + tt * 9; // 一直往上流
+        const warp = Math.sin(Y * 0.09 + tt * 0.7) * 6 + Math.sin(X * 0.07 - tt * 0.5) * 4;
+        const n1 = Math.sin((X + warp) * 0.2) + Math.sin((Y - warp) * 0.16) + 0.7 * Math.sin((X - Y) * 0.12 + tt * 0.9);
+        if (n1 > 2.05) col = WHITE;
+        else if (n1 > 0.45) {
+          const n2 = Math.sin(X * 0.09 - tt * 0.35) + Math.sin(Y * 0.07 + tt * 0.25) + 0.5 * n1;
+          col = palRGB[Math.floor(((n2 + 2.5) / 5) * pal.length * 1.5) % pal.length];
+        } else if (d > rad - 1.2 * Math.max(1, s) && n1 > -0.2) col = palRGB[0];
         else col = INK;
       } else if (d > rad - 1.2 * Math.max(1, s)) col = edge;
       else {

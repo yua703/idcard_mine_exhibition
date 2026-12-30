@@ -95,3 +95,7 @@ body.full #wrap { box-shadow: calc(-1 * var(--ww)) 0 0 0 #120c10, var(--ww) 0 0 
 /* 時間軸的文字 */
 #tl b { display: grid; place-items: center; font-size: calc(var(--u) * 4); color: #c9a24a; letter-spacing: .2em; opacity: 0; transition: opacity .4s; }
 body.tl #tl b { opacity: 1; }
+
+/* 等觀眾點手機時，對話框右下角閃一個 ▼ */
+body.waittap #line::after { content: "▼"; position: absolute; right: calc(var(--u) * 3); bottom: calc(var(--u) * 1.5); color: #8c1d2c; font-size: calc(var(--u) * 3.4); animation: tvblink 1s infinite; }
+@keyframes tvblink { 50% { opacity: 0; } }

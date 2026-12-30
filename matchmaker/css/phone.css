@@ -159,3 +159,9 @@ body[data-view="prelude"] .top, body[data-view="pray"] .top { display: none; }
 .scene:nth-child(2) { animation-delay: .1s; }
 .scene:nth-child(3) { animation-delay: .2s; }
 @keyframes dropin { from { transform: translateY(-60vh); opacity: 0; } }
+
+/* 點一下聽下一句（蓋住整個畫面） */
+#tapNext { display: none; position: fixed; inset: 0; z-index: 5; background: #0008; align-items: flex-end; justify-content: center; padding-bottom: calc(env(safe-area-inset-bottom) + 40px); }
+body.tap-next #tapNext { display: flex; }
+body.tap-next #busy { display: none; }
+#tapNext span { background: #8c1d2c; color: #ffe9a8; padding: 14px 24px; font-size: 18px; font-weight: 800; letter-spacing: .1em; border: 2px solid #f2c230; animation: blink 1.6s infinite; }

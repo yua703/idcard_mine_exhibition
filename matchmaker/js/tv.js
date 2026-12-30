@@ -77,6 +77,7 @@ function publicState() {
     ready: S.ready,
     busy: S.busy,
     line: S.line,
+    tap: !!S.tap,
     node: S.node,
     memStage: S.memStage,
     marks: S.marks,
@@ -123,22 +124,49 @@ const sleep = (ms, t = tok) =>
   new Promise((res, rej) => setTimeout(() => (t === tok ? res() : rej(new Error("cancelled"))), ms * SPEED));
 
 let sayId = 0;
-async function say(text, hold = 1400) {
+/**
+ * 媒婆說一句話：一個字一個字打出來。
+ * tap＝true（預設）：打完之後停住，等觀眾點一下手機才說下一句（打字中點一下＝直接顯示整句）。
+ *   15 秒沒人點也會自己往下。快轉測試（數字鍵）時不等。
+ * tap＝false：說完停 hold 毫秒就繼續（用在觀眾正在操作時的提示）。
+ */
+async function say(text, hold = 1400, { tap = true } = {}) {
   const t = tok;
   const id = ++sayId;
   speech.text = text;
   speech.shown = 0;
   speech.talking = true;
+  speech.skip = false;
+  const waitTap = tap && SPEED === 1;
+  if (waitTap !== !!S.tap) set({ tap: waitTap });
   renderSpeech();
   while (speech.shown < text.length) {
-    await sleep(45, t);
+    await sleep(80, t);
     if (id !== sayId) throw new Error("cancelled"); // 被下一句打斷，這段流程就停在這裡
-    speech.shown += 1;
+    speech.shown = speech.skip ? text.length : speech.shown + 1;
     renderSpeech();
   }
   speech.talking = false;
-  await sleep(hold, t);
-  if (id !== sayId) throw new Error("cancelled");
+  if (!waitTap) {
+    await sleep(hold, t);
+    if (id !== sayId) throw new Error("cancelled");
+    return;
+  }
+  document.body.classList.add("waittap");
+  await new Promise((res) => {
+    speech.next = res;
+    setTimeout(res, 15000);
+  });
+  speech.next = null;
+  document.body.classList.remove("waittap");
+  if (id !== sayId || t !== tok) throw new Error("cancelled");
+  set({ tap: false });
+}
+
+/** 觀眾點了一下手機：打字中就整句顯示，打完了就下一句。 */
+function tapNext() {
+  if (speech.talking) speech.skip = true;
+  else speech.next?.();
 }
 
 function renderSpeech() {
@@ -159,6 +187,8 @@ function reset() {
   drawQR();
   speech.text = "";
   speech.shown = 0;
+  speech.next = null;
+  document.body.classList.remove("waittap");
   renderSpeech();
   push();
 }
@@ -200,6 +230,7 @@ function onMessage(msg) {
   const a = msg.a;
   // 導入文字：手機唸到第幾句，電視就顯示第幾句
   if (a === "line" && S.phase === "prelude") return set({ line: Number(msg.i) });
+  if (a === "next") return tapNext();
   if (S.busy) return;
   if (a === "pray" && S.phase === "prelude") run(opening);
   else if (a === "memory" && S.phase === "memory" && S.memStage === "choose" && Number(msg.node) === S.node) run(() => place(Number(msg.opt)));
@@ -247,7 +278,7 @@ async function nodeIntro(n) {
   await sleep(800);
   anim.tl = null;
   set({ memStage: "choose", busy: false });
-  say("在手機上選一段，往上滑交給我。", 300).catch(() => {});
+  say("在手機上選一段，往上滑交給我。", 300, { tap: false }).catch(() => {});
 }
 
 /** 觀眾選了一段經歷：小畫面飛上來，變成信物，打進鏡子裡的人影。 */
@@ -286,7 +317,7 @@ async function read() {
   Object.assign(lay, { curtainTo: 1, speed: 1 / 60 });
   await sleep(1300);
   set({ busy: false });
-  await say("來，用手指在手機上攪一攪，幫你洗牌。", 300);
+  await say("來，用手指在手機上攪一攪，幫你洗牌。", 300, { tap: false });
 }
 
 let shuffleDone = false;
@@ -306,7 +337,7 @@ async function afterShuffle() {
   await say("好……我大概知道你是怎樣的人了。", 800);
   set({ cards: dealCards(faceList()), cardIdx: -1, cardRejected: [], phase: "pick", busy: false });
   shuffleDone = false;
-  await say("抽一張。看看你現在的運勢，還有你命中需要的貴人。", 300);
+  await say("抽一張。看看你現在的運勢，還有你命中需要的貴人。", 300, { tap: false });
 }
 
 async function pick(i) {
@@ -323,7 +354,7 @@ async function pick(i) {
     return acceptCard(0);
   }
   set({ question: q });
-  await say(q, 200);
+  await say(q, 200, { tap: false });
   set({ phase: "confirm", busy: false });
 }
 
@@ -350,7 +381,7 @@ async function acceptCard(k) {
   await say(`你的貴人，是${CARD[tag].need}。${CARD[tag].hope}`, 1200);
   const cands = pickCandidates(faceList(), tag);
   set({ cands, phase: "choose", chosen: -1 });
-  await say("我這裡有三位，臉和名字都先不給你看。讀他寫的話，選一位吧。", 200);
+  await say("我這裡有三位，臉和名字都先不給你看。讀他寫的話，選一位吧。", 200, { tap: false });
   set({ busy: false });
 }
 
@@ -362,7 +393,7 @@ async function choose(i) {
   if (!S.adviceUsed && better && better.x.score >= c.score + 1) {
     set({ busy: true, chosen: i, adviceUsed: true, advice: { from: i, to: better.k } });
     set({ phase: "advice" });
-    await say(`嘖……其實我看第${num(better.k + 1)}位跟你更合。你還要堅持嗎？`, 200);
+    await say(`嘖……其實我看第${num(better.k + 1)}位跟你更合。你還要堅持嗎？`, 200, { tap: false });
     set({ busy: false });
     return;
   }
@@ -379,7 +410,7 @@ async function advice(keep) {
 async function toThrow(i) {
   set({ chosen: i, phase: "throw", res: null, resText: "", busy: true });
   await say("你選了他，但他選不選你，要問神明。", 600);
-  await say("一片是你，一片是他。把手機往上甩，擲筊！", 200);
+  await say("一片是你，一片是他。把手機往上甩，擲筊！", 200, { tap: false });
   set({ busy: false });
 }
 
@@ -404,7 +435,7 @@ async function doThrow() {
   const label = res.mine ? "笑筊・你有意，他無心" : res.theirs ? "笑筊・他有意，你無心" : "陰筊";
   set({ resText: label });
   await say(rejectLine(c, S.wish, res), 1200);
-  await say("別灰心，在場也許有更適合你的人。再選一次。", 400);
+  await say("別灰心，在場也許有更適合你的人。再選一次。", 400, { tap: false });
   c.rejected = true;
   set({ rejections: S.rejections + 1, phase: "choose", chosen: -1, res: null, resText: "", busy: false });
 }
@@ -418,7 +449,7 @@ async function reveal(c, res) {
   await say(`他是——${c.d.name}。`, 1200);
   for (const line of lines) await say(line, 1300);
   await say("其實不是我算得準，是你的心自己說的。", 1500);
-  await say(`剪下紅線，帶著它去找${c.d.name}吧。`, 400);
+  await say(`剪下紅線，帶著它去找${c.d.name}吧。`, 400, { tap: false });
   set({ busy: false });
 }
 
@@ -442,6 +473,7 @@ const fake = (a, extra = {}) => onMessage({ type: "act", a, ...extra });
 /** 替手機做目前這一幕的下一個動作。做了就回傳 true。 */
 function fakeStep() {
   if (S.phase === "idle") return onMessage({ type: "hello" }), true;
+  if (S.tap) return tapNext(), true;
   if (S.busy) return false;
   const ph = S.phase;
   if (ph === "prelude") fake("pray");
