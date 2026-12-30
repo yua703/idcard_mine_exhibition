@@ -32,11 +32,11 @@ export const TOKENS = {
   feather: { name: "羽毛", unit: "一根", tag: "冒險" },
   umbrella: { name: "傘", unit: "一把", tag: "穩健" },
   knife: { name: "刀", unit: "一把", tag: "分析" },
-  chain: { name: "鎖鏈", unit: "一條", tag: "穩健" },
-  mirror: { name: "碎鏡", unit: "一面", tag: "合作" },
+  mirror: { name: "碎鏡", unit: "一面", tag: "創新" },
   match: { name: "火柴", unit: "一根", tag: "行動" },
   key: { name: "鑰匙", unit: "一把", tag: "冒險" },
-  flower: { name: "花", unit: "一朵", tag: "合作" }
+  flower: { name: "花", unit: "一朵", tag: "合作" },
+  sun: { name: "朝陽", unit: "一輪", tag: "穩健" }
 };
 
 // 人生節點：每個節點三段沒有文字的像素小畫面（scene），觀眾選最像自己的一段。
@@ -56,7 +56,7 @@ export const NODES = [
     ask: "再往後一點……人與人之間的事。哪一幕，你到現在還記得？",
     opts: [
       { id: "cut", token: "knife", line: "那一下，斷得很乾脆吧。斷口還沒長好，碰了還會疼。" },
-      { id: "bound", token: "chain", line: "車早就開走了，你手上卻還留著那一截。" },
+      { id: "crowd", token: "flower", line: "人這麼多，你卻一點也不怕。在人群裡，你反而開成了一朵花。" },
       { id: "crack", token: "mirror", line: "有一陣子，你不太敢看鏡子裡的自己，對吧。" }
     ]
   },
@@ -66,7 +66,7 @@ export const NODES = [
     opts: [
       { id: "night", token: "match", line: "夜這麼深了，你心裡那團火，還沒打算熄。" },
       { id: "door", token: "key", line: "門後面是什麼你還不知道，可是你已經推開了。" },
-      { id: "sunrise", token: "flower", line: "天要亮了，你也正要打開自己。你身上的光，會讓人想靠近。" }
+      { id: "sunrise", token: "sun", line: "天要亮了，你也正要打開自己。你身上的光，會讓人想靠近。" }
     ]
   }
 ];
@@ -126,9 +126,9 @@ export const num = (n) => NUM[n] ?? String(n);
  * ※ 名字和 poem 還是暫定的，請換成組員自己的。
  */
 export const DESIGNERS = [
-  { id: "A", name: "組員一", marks: ["umbrella", "chain", "match"], wish: "冒險", poem: "我習慣把大家顧好，想找一個會拉著我去冒險的人。", open: true },
+  { id: "A", name: "組員一", marks: ["umbrella", "flower", "match"], wish: "冒險", poem: "我習慣把大家顧好，想找一個會拉著我去冒險的人。", open: true },
   { id: "B", name: "組員二", marks: ["feather", "knife", "key"], wish: "合作", poem: "我一個人走慣了，想找一個願意跟我一起想的人。", open: true },
-  { id: "C", name: "組員三", marks: ["seed", "mirror", "flower"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
+  { id: "C", name: "組員三", marks: ["seed", "mirror", "sun"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
 ];
 
 // 選人時，媒婆依候選人的身分介紹。

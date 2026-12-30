@@ -157,22 +157,41 @@ const SCENES = {
       }
     }
   },
-  // 月台：火車開走了，紅線還纏在小人手上
-  bound(p, t) {
-    sky(p, ["#3a4a6a", "#44567a", "#4e628a"], "#2a2a3a", 30);
-    p.rect(0, 30, SCENE_W, 14, "#2a2a3a");
-    p.rect(0, 30, SCENE_W, 2, "#ffd84a");
-    for (let x = 0; x < SCENE_W; x += 8) p.rect(x, 6, 1, 24, "#2a3448");
-    p.rect(0, 5, SCENE_W, 2, "#2a3448");
-    const u = (t % 4) / 4;
-    const tx = 20 - u * 70;
-    p.rect(tx - 40, 16, 44, 12, "#e8e0ff");
-    p.rect(tx - 40, 18, 44, 3, "#ff4fd0");
-    for (let i = 0; i < 4; i += 1) p.rect(tx - 36 + i * 10, 22, 6, 4, "#7af0ff");
-    p.rect(tx + 2, 17, 2, 10, "#c8c0e0");
-    fig(p, 50, 30, { arm: 1, flip: true });
-    for (let x = Math.max(0, tx + 2); x <= 47; x += 1) p.px(x, 22 + Math.round(Math.sin(x * 0.3 + t * 4) * 0.8), "#ff1e3c");
-    for (let i = 0; i < 3; i += 1) p.rect(48, 22 + i * 2, 5, 1, "#ff1e3c");
+  // 傍晚的廣場，好多好多彩色的人來來去去，掛著燈籠；黑色的小人站在中間，旁邊的人跟他打招呼
+  crowd(p, t) {
+    sky(p, ["#ff7aa8", "#ff9a8a", "#ffb87a"], "#7a3ab8", 22);
+    p.rect(0, 22, SCENE_W, 22, "#7a3ab8");
+    p.rect(0, 22, SCENE_W, 1, "#c88ae8");
+    // 燈籠串
+    for (let x = 2; x < SCENE_W; x += 7) {
+      const y = 6 + Math.round(Math.sin(x * 0.18) * 2);
+      p.px(x, y - 1, "#3a1a2a");
+      p.rect(x - 1, y, 3, 3, Math.floor(t * 2 + x) % 4 ? "#ffd84a" : "#ff5a3c");
+    }
+    for (let x = 0; x < SCENE_W; x += 1) p.px(x, 5 + Math.round(Math.sin(x * 0.18) * 2), "#3a1a2a");
+    // 很多很多人：後面一排小的、前面一排大的，往兩個方向走
+    const cols = ["#ffd84a", "#38e0ff", "#ff4fd0", "#7cff6a", "#ff8a3c", "#ffffff", "#a88aff", "#ff4f6a"];
+    for (let i = 0; i < 12; i += 1) {
+      const dir = i % 2 ? 1 : -1;
+      const x = ((i * 23 + dir * t * (4 + (i % 3))) % 86 + 86) % 86 - 7;
+      fig(p, x, 30, { color: cols[i % cols.length], walk: t * 7 + i, small: true });
+    }
+    for (let i = 0; i < 8; i += 1) {
+      const dir = i % 2 ? -1 : 1;
+      const x = ((i * 29 + 11 + dir * t * (6 + (i % 2) * 2)) % 90 + 90) % 90 - 9;
+      if (Math.abs(x - 36) < 5) continue;
+      fig(p, x, 40, { color: cols[(i + 3) % cols.length], walk: t * 8 + i });
+    }
+    // 中間的小人，旁邊兩個人在跟他揮手
+    fig(p, 36, 40, {});
+    const wave = Math.floor(t * 4) % 2;
+    fig(p, 29, 40, { color: "#ffd84a", arm: 1 + wave, flip: false });
+    fig(p, 43, 40, { color: "#38e0ff", arm: 1 + (1 - wave), flip: true });
+    // 小愛心
+    const hy = 26 - ((t * 6) % 10);
+    p.px(36, hy, "#ff4f6a");
+    p.px(35, hy - 1, "#ff4f6a");
+    p.px(37, hy - 1, "#ff4f6a");
   },
   // 小人站在鏡子前，鏡子裡的自己裂開
   crack(p, t) {

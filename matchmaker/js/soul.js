@@ -11,13 +11,12 @@
  *   第二段（關係）→ 外在：決定形狀
  *     knife 刀（紅線斷掉）       一把刀出現在鏡中刺進身體左邊；頭縮小、長出幾根大尖刺、
  *                                 動作變慢；顏色改成由內往外一圈圈擴散；傷口流血
- *     chain 鎖鏈（月台）          好幾條粗鎖鏈從鏡子邊緣過來纏住身體，一條勒緊頭，頭被擠壓變形；
- *                                 顏色只從被勒住的地方往外擴散
+ *     flower 花（人群）           頭慢慢開成一朵花；顏色跟第一段一樣流動，而且流到身上，身體也有顏色在流
  *     mirror 碎鏡（裂開的鏡子）   先是鏡子裂開，下一秒人影跟著裂開；顏色只在裂縫裡
  *   第三段（現在）→ 人格：
  *     match 火柴（深夜書桌）      頭上有顏色的地方誇張地變成火焰往外冒（頭的形狀不變）
  *     key 鑰匙（三扇門）          身體中央出現彩色鑰匙孔，下一秒變黑，彩色像液體一樣往外潑散
- *     flower 花（日出的山頂）     身後升起一圈像日出的光，花瓣往四周飄，顏色變亮
+ *     sun 朝陽（日出的山頂）      身後升起一圈像日出的光，花瓣往四周飄，顏色變亮
  *
  *   drawSoul(g, cx, by, t, marks, { s, hitAt })
  *     g：canvas 2D context　cx：中心 x　by：身體最下緣 y
@@ -35,7 +34,7 @@ const RAMP = {
   umbrella: ["#0a0610", "#14286a", "#1a7ab8", "#22b878", "#7ae04a", "#ffb83a", "#ff6a2a"], // 冷暖都有＋綠
   none: ["#0a0610", "#2a2ad8", "#3ad8f0", "#ff8a1e", "#ff2a2a", "#fff6ec"]
 };
-const INNER = ["seed", "feather", "umbrella"], OUTER = ["knife", "chain", "mirror"], PERSONA = ["match", "key", "flower"];
+const INNER = ["seed", "feather", "umbrella"], OUTER = ["knife", "flower", "mirror"], PERSONA = ["match", "key", "sun"];
 const BODY = "#0a0610", RIM = "#8a2ab0";
 const WHITE = [255, 246, 236], INK = [10, 6, 16];
 
@@ -107,21 +106,20 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   // ── 參數 ──
   let speed = [1, 0.85, 0.6, 0.5][n];
   if (L.outer === "knife") speed *= 0.5;
-  if (L.outer === "chain") speed *= 0.6;
   const frozen = u >= 0 && u < 0.35; // 打中那一下：頭頓住
   const tt = (frozen ? hitAt : t) * speed;
   let amp = [1, 0.7, 0.35, 0.3][n];
   const knifeG = L.outer === "knife" ? (anim("knife") ? clamp((u - 0.6) / 0.5) : 1) : 0;
-  const chainG = L.outer === "chain" ? (anim("chain") ? clamp((u - 0.3) / 0.8) : 1) : 0;
+  // 花：頭慢慢開成一朵花，顏色也流到身上
+  const bloomG = L.outer === "flower" ? (anim("flower") ? easeOut(clamp((u - 0.2) / 1.2)) : 1) : 0;
   // 碎鏡：頭從上面裂成 V 字，左右兩半往外倒開（0＝還沒裂，1＝完全裂開）
   const crackA = L.outer === "mirror" ? (anim("mirror") ? easeOut(clamp((u - 0.55) / 0.4)) : 1) : 0;
   const cracked = crackA > 0;
   amp *= 1 - 0.8 * knifeG;
-  const bandY = -0.12 * R; // 鎖鏈勒住頭的高度
   // 第一段剛選完：新顏色從頭的中間往外換過去
   const wipe = L.inner ? (anim(L.inner) ? easeOut(clamp(u / 1.2)) * R * 2.4 : 1e9) : -1;
   const fireG = L.persona === "match" ? (anim("match") ? clamp(u / 0.6) * (1 + 0.4 * Math.max(0, 1 - Math.abs(u - 0.6) * 3)) : 1) : 0;
-  const bright = L.persona === "flower" ? (anim("flower") ? clamp(u / 1.2) : 1) : 0;
+  const bright = L.persona === "sun" ? (anim("sun") ? clamp(u / 1.2) : 1) : 0;
 
   const radAt = (ang, dy) => {
     let r = R * (1 + amp * (0.13 * Math.sin(3 * ang + tt * 1.7) + 0.09 * Math.sin(5 * ang - tt * 2.3) + 0.06 * Math.sin(7 * ang + tt * 3.1)));
@@ -143,9 +141,10 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       const spiky = core + mx + 0.3 * (sum - mx);
       r = r + (spiky - r) * knifeG;
     }
-    if (chainG) {
-      r *= 1 + 0.07 * chainG;
-      r *= 1 - 0.34 * chainG * Math.exp(-(((dy - bandY) / (R * 0.16)) ** 2));
+    if (bloomG) {
+      // 六片圓圓的花瓣，慢慢轉
+      const petal = R * (0.7 + 0.45 * (0.5 + 0.5 * Math.cos(6 * (ang - t * 0.06))) ** 0.5);
+      r = r + (petal - r) * bloomG * 0.92;
     }
     return r;
   };
@@ -171,11 +170,6 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       // 由內往外：中間最亮，顏色一片一片往外流到尖刺的尖端
       const wave = 0.5 + 0.5 * Math.sin(r0 * 5.5 - t * 2.2 + 0.8 * Math.sin(ang * 2 + t * 0.5));
       v = (1 - r0) * 0.7 + wave * 0.45 - 0.12;
-    } else if (chainG > 0) {
-      // 從被勒住的地方往外擴散
-      const w = Math.abs(dy - bandY) / R;
-      const wave = 0.5 + 0.5 * Math.sin(w * 8 - t * 2 + Math.sin((dx / R) * 3 + t) * 0.6);
-      v = Math.max(0, 1 - w * (1.9 - 0.6 * chainG)) * (0.55 + 0.5 * wave);
     } else {
       // 像火一樣往上流的漸層
       const f = (Math.sin((X + warp) * 0.17) + Math.sin((Y - warp) * 0.13) + 0.6 * Math.sin((X - Y) * 0.1 + tt * 0.9)) / 2.6;
@@ -188,7 +182,7 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
 
   // ── 身後：日出的光（花），用這個人自己的顏色 ──
   if (bright > 0) {
-    const grow = anim("flower") ? easeOut(clamp(u / 1.4)) : 1;
+    const grow = anim("sun") ? easeOut(clamp(u / 1.4)) : 1;
     g.save();
     g.globalAlpha = 0.22;
     p.disc(hx, hy, R * 1.6 * grow, rampHex[RL - 1]);
@@ -202,7 +196,7 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       p.line(hx + 1, hy, hx + 1 + Math.cos(a) * len, hy + Math.sin(a) * len, c);
     }
     g.restore();
-    if (anim("flower") && u < 1) {
+    if (anim("sun") && u < 1) {
       g.globalAlpha = 1 - u;
       p.ring(hx, hy, R * (0.5 + u * 2.2), rampHex[RL - 1]);
       g.globalAlpha = 1;
@@ -218,6 +212,25 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   p.oval(cx, by + R * 0.5 + 1, R * 1.9, R * 1.9, BODY);
   g.restore();
   p.rect(cx - R * 0.35, hy + R * 0.5, R * 0.7, R * 0.9, BODY);
+  if (bloomG > 0) {
+    // 顏色從脖子往下流到身上
+    const y0 = Math.round(hy + R * 0.5), reach = y0 + bloomG * R * 2.4;
+    for (let y = y0; y < by && y < reach; y += 1) {
+      for (let x = Math.round(cx - R * 1.9); x <= cx + R * 1.9; x += 1) {
+        const ex = (x - cx) / (R * 1.9 - 1), ey = (y - (by + R * 0.5 + 1)) / (R * 1.9 - 1);
+        const inNeck = Math.abs(x - cx) < R * 0.33 && y < by - R * 1.3;
+        if (!inNeck && ex * ex + ey * ey > 1) continue;
+        const q = 20 / R;
+        const X = (x - hx) * q, Y = (y - hy) * q + tt * 9;
+        const warp = Math.sin(Y * 0.09 + tt * 0.7) * 6 + Math.sin(X * 0.07 - tt * 0.5) * 4;
+        const f = (Math.sin((X + warp) * 0.17) + Math.sin((Y - warp) * 0.13) + 0.6 * Math.sin((X - Y) * 0.1 + tt * 0.9)) / 2.6;
+        const v = (f + 0.25) / 1.15 - Math.max(0, (y - (reach - R * 0.6)) / (R * 0.6)) * 0.5;
+        if (v <= 1 / RL) continue;
+        const c2 = rc(Math.min(0.999, v));
+        p.px(x, y, `rgb(${c2[0]},${c2[1]},${c2[2]})`);
+      }
+    }
+  }
 
   // ── 頭：每個像素算一次 ──
   const N = Math.ceil(R * 4.6);
@@ -302,7 +315,6 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
 
   // ── 第二層：外形的道具 ──
   if (L.outer === "knife") drawKnife(p, g, cx, by, hy, R, S, t, anim("knife") ? u : 9);
-  if (L.outer === "chain") drawChains(p, cx, by, hx, hy, R, S, 1, anim("chain") ? u : 9);
   if (cracked && L.persona !== "key") {
     // 身體也從下面裂開，裂縫越往下越寬，裡面是這個人的顏色（選了鑰匙之後，這些顏色會變成鑰匙孔）
     const apex = by - R * 1.0, xc = cx + R * 0.08;
@@ -322,12 +334,12 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
 
   // ── 第三層：人格 ──
   if (L.persona === "key") drawKeyhole(p, g, cx, by, hx, hy, R, S, t, anim("key") ? u : 9, rc, RL);
-  if (L.persona === "flower") {
+  if (L.persona === "sun") {
     // 花瓣往四周飄（這個人的亮色）
     for (let i = 0; i < 16; i += 1) {
       const life = (t * 0.22 + i / 16) % 1;
       const a = i * 2.4 + Math.sin(t * 0.5 + i) * 0.3;
-      const dist = R * (1.0 + life * 1.7) * (anim("flower") ? easeOut(clamp(u / 1.2)) : 1);
+      const dist = R * (1.0 + life * 1.7) * (anim("sun") ? easeOut(clamp(u / 1.2)) : 1);
       const x = hx + Math.cos(a) * dist, y = hy + Math.sin(a) * dist * 0.8 + Math.sin(t * 2 + i) * 2;
       const sz = Math.max(1, Math.round((2.2 - life * 1.2) * S));
       g.globalAlpha = life > 0.75 ? (1 - life) * 4 : 1;
@@ -374,37 +386,6 @@ function drawKnife(p, g, cx, by, hy, R, S, t, u) {
   drawToken(p, "knife", 0, 0, t, S * 1.4, true);
   g.restore();
   g.globalAlpha = 1;
-}
-
-/** 鎖鏈：好幾條從鏡子邊緣過來纏住身體，一條勒緊頭。 */
-function drawChains(p, cx, by, hx, hy, R, S, k, u) {
-  const e = easeOut(clamp(u / 0.9));
-  const link = (x, y, i) => {
-    if (i % 2) {
-      p.rect(x - 2 * S, y - S, 4 * S, 2 * S, "#7a7090");
-      p.rect(x - 2 * S, y - S, 4 * S, S, "#c8bce0");
-    } else {
-      p.frame(x - 2 * S, y - 2 * S, 4 * S, 4 * S, "#c8bce0");
-      p.frame(x - 2 * S + 1, y - 2 * S + 1, 4 * S - 2, 4 * S - 2, "#5a5070");
-    }
-  };
-  // 身上斜掛三條
-  for (let c = 0; c < 3; c += 1) {
-    const dir = c % 2 ? 1 : -1;
-    const off = (1 - e) * R * 3.2 * dir;
-    const y0 = by - R * 1.25 + c * R * 0.4, y1 = by - R * 0.55 + c * R * 0.35;
-    const steps = 12;
-    for (let i = 0; i <= steps; i += 1) {
-      const v = i / steps;
-      const x = cx - R * 1.8 + v * R * 3.6 + off;
-      const y = (c % 2 ? y1 + (y0 - y1) * v : y0 + (y1 - y0) * v);
-      link(x, y, i);
-    }
-  }
-  // 頭上勒緊的那條
-  const yy = hy - R * 0.12 - (1 - e) * R * 2.2;
-  const w = R * k * 1.2;
-  for (let i = 0; i <= 10; i += 1) link(hx - w + (i / 10) * w * 2, yy, i);
 }
 
 /**
@@ -542,6 +523,13 @@ export function drawToken(p, id, x, y, t = 0, s = 1, stuck = false) {
       r(0, -1, 1, 1, "#c89a5a");
       r(0, -4, 1, 3, "#3fd06a");
       r(1, -4, 2, 1, "#9cff7a");
+      break;
+    case "sun":
+      p.disc(0, 0, 3, "#ffd27a");
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        p.px(Math.round(Math.cos(a) * 5), Math.round(Math.sin(a) * 5), "#ffb0c8");
+      }
       break;
     case "flower":
       for (let i = 0; i < 5; i += 1) {
