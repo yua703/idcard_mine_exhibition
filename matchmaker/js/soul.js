@@ -26,30 +26,32 @@
  */
 import { Pen } from "./pixel.js";
 
-const PAL = {
-  base: ["#ff2a2a", "#ff8a1e", "#2a2ad8", "#3ad8f0"],
-  seed: ["#2a3ad8", "#3ad8f0", "#6a5aff", "#1a8ac8", "#a8f0ff"],
-  feather: ["#ff2a2a", "#ff8a1e", "#ffd84a", "#ff5a9a", "#ffe0b0"],
-  umbrella: ["#2a3ad8", "#3ad8f0", "#ff8a1e", "#ff2a2a", "#3ad85a", "#a8ff6a"]
+// 還沒選之前：多種顏色一塊一塊地流動
+const BASE = ["#ff2a2a", "#ff8a1e", "#2a2ad8", "#3ad8f0"];
+// 第一段選完之後：整個人影只用這一組顏色，由暗（黑）到亮排好，顏色用漸層一片一片地流動
+const RAMP = {
+  seed: ["#0a0610", "#141c5a", "#1e2fa8", "#2f6ae0", "#3ab8f0", "#9ae8ff", "#e8fbff"], // 冷色
+  feather: ["#0a0610", "#4a0812", "#a8142a", "#ec3a22", "#ff8a1e", "#ffc848", "#fff2c8"], // 暖色
+  umbrella: ["#0a0610", "#14286a", "#1a7ab8", "#22b878", "#7ae04a", "#ffb83a", "#ff6a2a"], // 冷暖都有＋綠
+  none: ["#0a0610", "#2a2ad8", "#3ad8f0", "#ff8a1e", "#ff2a2a", "#fff6ec"]
 };
 const INNER = ["seed", "feather", "umbrella"], OUTER = ["knife", "chain", "mirror"], PERSONA = ["match", "key", "flower"];
 const BODY = "#0a0610", RIM = "#8a2ab0";
-const WHITE = [255, 246, 236], INK = [10, 6, 16], YEL = [255, 216, 74], RED = [255, 59, 30];
+const WHITE = [255, 246, 236], INK = [10, 6, 16];
 
-// 刀的尖刺：[角度（0＝右，往下為正）, 長度（R 的倍數）, 寬度（弧度）]
+// 刀的尖刺：[角度（0＝右，往下為正）, 長度（R 的倍數）, 寬度（弧度）]；尖刺之間會連起來，不是一根一根插在圓上
 const D = Math.PI / 180;
 const SPIKES = [
-  [-62 * D, 1.45, 0.2], // 右上，最長
-  [27 * D, 1.25, 0.22], // 右下，很長
-  [-157 * D, 0.85, 0.24], // 左
-  [157 * D, 0.8, 0.24], // 左下
-  [-114 * D, 0.75, 0.2], // 左上
-  [-20 * D, 0.7, 0.2], // 右
-  [117 * D, 0.6, 0.22], // 下
-  [72 * D, 0.3, 0.18] // 下方的小缺角
+  [-62 * D, 1.35, 0.34], // 右上，最長
+  [27 * D, 1.15, 0.34], // 右下
+  [-160 * D, 0.75, 0.38], // 左
+  [150 * D, 0.7, 0.38], // 左下
+  [-112 * D, 0.62, 0.32], // 左上
+  [100 * D, 0.45, 0.36] // 下
 ];
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const palRGB = Object.fromEntries(Object.entries(PAL).map(([k, v]) => [k, v.map(hex)]));
+const BASE_RGB = BASE.map(hex);
+const RAMP_RGB = Object.fromEntries(Object.entries(RAMP).map(([k, v]) => [k, v.map(hex)]));
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const easeOut = (u) => 1 - (1 - u) ** 3;
 const frac = (v) => v - Math.floor(v);
@@ -94,39 +96,50 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   const hx = cx, hy = Math.round(by - 2.45 * R);
   const S = Math.max(1, Math.round(s * 2) / 2);
 
+  // 這個人的顏色（第一段決定）：之後所有效果都只用這一組
+  const rampHex = RAMP[L.inner ?? "none"];
+  const ramp = RAMP_RGB[L.inner ?? "none"];
+  const RL = ramp.length;
+  const rc = (v) => ramp[Math.max(0, Math.min(RL - 1, Math.floor(v * RL)))];
+  const bright1 = rampHex.slice(Math.ceil(RL / 2)); // 亮的那幾個
+  const flowHex = (i) => rampHex[2 + ((Math.floor(t * 2 + i) % (RL - 2)) + (RL - 2)) % (RL - 2)];
+
   // ── 參數 ──
   let speed = [1, 0.85, 0.6, 0.5][n];
-  if (L.outer === "knife") speed *= 0.45;
+  if (L.outer === "knife") speed *= 0.5;
   if (L.outer === "chain") speed *= 0.6;
   const frozen = u >= 0 && u < 0.35; // 打中那一下：頭頓住
   const tt = (frozen ? hitAt : t) * speed;
   let amp = [1, 0.7, 0.35, 0.3][n];
-  const knifeG = L.outer === "knife" ? (anim("knife") ? clamp((u - 0.6) / 0.4) : 1) : 0;
+  const knifeG = L.outer === "knife" ? (anim("knife") ? clamp((u - 0.6) / 0.5) : 1) : 0;
   const chainG = L.outer === "chain" ? (anim("chain") ? clamp((u - 0.3) / 0.8) : 1) : 0;
   const cracked = L.outer === "mirror" && !(anim("mirror") && u < 0.55);
-  const k = 1 - 0.28 * knifeG;
-  amp *= 1 - 0.7 * knifeG; // 刀：形狀變硬，幾乎不再晃
+  amp *= 1 - 0.8 * knifeG;
   const bandY = -0.12 * R; // 鎖鏈勒住頭的高度
-  // 顏色：第一段選完換成那一組；剛選的時候從中間往外換過去
-  const oldPal = palRGB.base;
-  const newPal = L.inner ? palRGB[L.inner] : palRGB.base;
-  const wipe = anim(L.inner) ? easeOut(clamp(u / 1.2)) * R * 2.4 : 1e9;
+  // 第一段剛選完：新顏色從頭的中間往外換過去
+  const wipe = L.inner ? (anim(L.inner) ? easeOut(clamp(u / 1.2)) * R * 2.4 : 1e9) : -1;
   const fireG = L.persona === "match" ? (anim("match") ? clamp(u / 0.6) * (1 + 0.4 * Math.max(0, 1 - Math.abs(u - 0.6) * 3)) : 1) : 0;
   const bright = L.persona === "flower" ? (anim("flower") ? clamp(u / 1.2) : 1) : 0;
 
   const radAt = (ang, dy) => {
-    let r = R * k * (1 + amp * (0.13 * Math.sin(3 * ang + tt * 1.7) + 0.09 * Math.sin(5 * ang - tt * 2.3) + 0.06 * Math.sin(7 * ang + tt * 3.1)));
+    let r = R * (1 + amp * (0.13 * Math.sin(3 * ang + tt * 1.7) + 0.09 * Math.sin(5 * ang - tt * 2.3) + 0.06 * Math.sin(7 * ang + tt * 3.1)));
     if (!L.outer || L.outer === "mirror") {
       const up = Math.max(0, -Math.sin(ang));
       r += R * 0.3 * up ** 2 * (0.55 + 0.45 * Math.sin(t * 4.5 + ang * 6)) * (n < 2 ? 1 : 0.5);
     }
     if (knifeG) {
-      // 像爆裂的星星：長短不一、方向不對稱的尖刺，兩根特別長（右上、右下）
+      // 爆裂的形狀：中間不再是圓的，尖刺之間用一層薄膜連起來
+      const core = R * (0.6 + 0.08 * Math.sin(3 * ang + 0.7) + 0.05 * Math.sin(5 * ang - 1));
+      let mx = 0, sum = 0;
       for (const [a0, len, w] of SPIKES) {
         let da = Math.abs(ang - a0);
         if (da > Math.PI) da = Math.PI * 2 - da;
-        r += R * len * knifeG * Math.max(0, 1 - da / w);
+        const v = R * len * Math.max(0, 1 - da / w) ** 1.5;
+        sum += v;
+        mx = Math.max(mx, v);
       }
+      const spiky = core + mx + 0.3 * (sum - mx);
+      r = r + (spiky - r) * knifeG;
     }
     if (chainG) {
       r *= 1 + 0.07 * chainG;
@@ -136,56 +149,60 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   };
 
   // 頭上某一點的顏色（null＝黑）
-  const colorAt = (dx, dy, d, rad) => {
-    const pal = d < wipe ? newPal : oldPal;
+  const colorAt = (dx, dy, d, rad, ang) => {
     const q = 20 / R;
-    if (knifeG > 0) {
-      // 一次只有一道波，從中心慢慢擴散到邊緣消失，像傷口一陣一陣地痛
-      const ph = frac(t / 2.6);
-      const front = ph * 1.15; // 波走到哪裡（0＝中心，1＝邊緣）
-      const r0 = d / rad;
-      const band = 0.16 * (1 - ph * 0.5);
-      if (Math.abs(r0 - front) > band || ph > 0.85 || front < 0.3) return null; // 太靠中心時先不顯示（不然像一顆眼珠）
-      return pal[(Math.floor(ph * pal.length * 0.999 + (r0 - front > 0 ? 1 : 0)) % pal.length + pal.length) % pal.length];
-    }
-    if (L.outer === "chain" && chainG > 0) {
-      // 只從被勒住的地方往外擴散
-      const w = Math.abs(dy - bandY);
-      const v = (w / R) * 4 - tt * 1.6;
-      const reach = R * (0.12 + 0.45 * chainG);
-      if (w > reach) return null;
-      if (w > reach * 0.6 && frac(v) > 0.3) return null; // 越外面越稀
-      return frac(v) < 0.5 ? pal[(Math.floor(v) % pal.length + pal.length) % pal.length] : null;
-    }
-    // 大片的顏色像火焰一樣往上流
-    const X = dx * q, Y = dy * q + tt * 9;
+    const X = dx * q, Y = dy * q + tt * 9; // 一直往上流
     const warp = Math.sin(Y * 0.09 + tt * 0.7) * 6 + Math.sin(X * 0.07 - tt * 0.5) * 4;
-    const n1 = Math.sin((X + warp) * 0.2) + Math.sin((Y - warp) * 0.16) + 0.7 * Math.sin((X - Y) * 0.12 + tt * 0.9);
-    if (n1 > 2.05 - bright * 0.5) return WHITE;
-    if (n1 > 0.45 - bright * 0.3) {
-      const n2 = Math.sin(X * 0.09 - tt * 0.35) + Math.sin(Y * 0.07 + tt * 0.25) + 0.5 * n1;
-      return pal[Math.floor(((n2 + 2.5) / 5) * pal.length * 1.5) % pal.length];
+    // 還沒選、或第一段的新顏色還沒換到這裡：多種顏色一塊一塊流
+    if (d > wipe) {
+      const n1 = Math.sin((X + warp) * 0.2) + Math.sin((Y - warp) * 0.16) + 0.7 * Math.sin((X - Y) * 0.12 + tt * 0.9);
+      if (n1 > 2.05) return WHITE;
+      if (n1 > 0.45) {
+        const n2 = Math.sin(X * 0.09 - tt * 0.35) + Math.sin(Y * 0.07 + tt * 0.25) + 0.5 * n1;
+        return BASE_RGB[Math.floor(((n2 + 2.5) / 5) * BASE.length * 1.5) % BASE.length];
+      }
+      return null;
     }
-    return null;
+    let v;
+    const r0 = d / rad;
+    if (knifeG > 0) {
+      // 由內往外：中間最亮，顏色一片一片往外流到尖刺的尖端
+      const wave = 0.5 + 0.5 * Math.sin(r0 * 5.5 - t * 2.2 + 0.8 * Math.sin(ang * 2 + t * 0.5));
+      v = (1 - r0) * 0.7 + wave * 0.45 - 0.12;
+    } else if (chainG > 0) {
+      // 從被勒住的地方往外擴散
+      const w = Math.abs(dy - bandY) / R;
+      const wave = 0.5 + 0.5 * Math.sin(w * 8 - t * 2 + Math.sin((dx / R) * 3 + t) * 0.6);
+      v = Math.max(0, 1 - w * (1.9 - 0.6 * chainG)) * (0.55 + 0.5 * wave);
+    } else {
+      // 像火一樣往上流的漸層
+      const f = (Math.sin((X + warp) * 0.17) + Math.sin((Y - warp) * 0.13) + 0.6 * Math.sin((X - Y) * 0.1 + tt * 0.9)) / 2.6;
+      v = (f + 0.32) / 1.15; // 有顏色的面積大一點
+    }
+    v += 0.15 * bright;
+    if (v <= 1 / RL) return null;
+    return rc(Math.min(0.999, v));
   };
 
-  // ── 身後：日出的光（花）──
+  // ── 身後：日出的光（花），用這個人自己的顏色 ──
   if (bright > 0) {
     const grow = anim("flower") ? easeOut(clamp(u / 1.4)) : 1;
     g.save();
+    g.globalAlpha = 0.22;
+    p.disc(hx, hy, R * 1.6 * grow, rampHex[RL - 1]);
+    p.disc(hx, hy, R * 1.25 * grow, rampHex[RL - 2]);
     for (let i = 0; i < 14; i += 1) {
       const a = (i / 14) * Math.PI * 2 + t * 0.08;
-      const len = R * (1.5 + 0.5 * Math.sin(t * 1.3 + i * 2)) * grow;
-      g.globalAlpha = 0.4;
-      p.line(hx, hy, hx + Math.cos(a) * len, hy + Math.sin(a) * len, i % 2 ? "#ffd27a" : "#ffb0c8");
-      p.line(hx + 1, hy, hx + 1 + Math.cos(a) * len, hy + Math.sin(a) * len, i % 2 ? "#ffd27a" : "#ffb0c8");
+      const len = R * (1.6 + 0.5 * Math.sin(t * 1.3 + i * 2)) * grow;
+      g.globalAlpha = 0.45;
+      const c = bright1[i % bright1.length];
+      p.line(hx, hy, hx + Math.cos(a) * len, hy + Math.sin(a) * len, c);
+      p.line(hx + 1, hy, hx + 1 + Math.cos(a) * len, hy + Math.sin(a) * len, c);
     }
-    g.globalAlpha = 0.25;
-    p.disc(hx, hy, R * 1.45 * grow, "#ffe6a0");
     g.restore();
     if (anim("flower") && u < 1) {
       g.globalAlpha = 1 - u;
-      p.ring(hx, hy, R * (0.5 + u * 2.2), "#ffffff");
+      p.ring(hx, hy, R * (0.5 + u * 2.2), rampHex[RL - 1]);
       g.globalAlpha = 1;
     }
   }
@@ -201,12 +218,13 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   p.rect(cx - R * 0.35, hy + R * 0.5, R * 0.7, R * 0.9, BODY);
 
   // ── 頭：每個像素算一次 ──
-  const N = Math.ceil(R * 4.4);
+  const N = Math.ceil(R * 4.6);
   const ox = N / 2, oy = N * 0.6;
   const { c, g: bg, img } = buffer(N);
   const d8 = img.data;
   d8.fill(0);
-  const crackX = (dy, i) => (i ? 0.3 : -0.24) * R + (Math.sin(dy * 0.8 + i * 1.7) > 0 ? 1.4 : -1.4) * s;
+  const gapW = 2.6 * Math.max(1, s);
+  const crackX = (dy, i) => (i ? 0.3 : -0.24) * R + (Math.sin(dy * 0.5 + i * 1.7) > 0 ? 1.4 : -1.4) * s;
   const OFF = [[-1.8 * s, -1 * s], [0, 0], [1.8 * s, 1 * s]];
   for (let y = 0; y < N; y += 1) {
     const dyRaw = y - oy + 0.5;
@@ -214,46 +232,51 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       let dx = x - ox + 0.5, dy = dyRaw;
       let col = undefined;
       if (cracked) {
-        // 裂成三塊，塊和塊之間的縫裡才有顏色
-        const c1 = crackX(dy, 0), c2 = crackX(dy, 1);
-        const inGap = Math.abs(dx - c1) < 1.3 * Math.max(1, s) || Math.abs(dx - c2) < 1.3 * Math.max(1, s);
-        if (inGap) {
+        // 裂成三塊，塊和塊之間的縫裡才有顏色（縫的中間最亮）
+        const e1 = Math.abs(dx - crackX(dy, 0)), e2 = Math.abs(dx - crackX(dy, 1));
+        const e = Math.min(e1, e2);
+        if (e < gapW) {
           const d = Math.hypot(dx, dy);
           if (d < radAt(Math.atan2(dy, dx), dy) + 1) {
-            const pal = newPal;
-            col = pal[(Math.floor(dy * 0.15 - tt * 2) % pal.length + pal.length) % pal.length];
+            const v = (1 - e / gapW) * (0.72 + 0.28 * Math.sin(dy * 0.35 - t * 3)) + 0.12 * bright;
+            col = v > 1 / RL ? rc(Math.min(0.999, v)) : INK;
           } else continue;
         } else {
-          const piece = dx < c1 ? 0 : dx < c2 ? 1 : 2;
+          const piece = dx < crackX(dy, 0) ? 0 : dx < crackX(dy, 1) ? 1 : 2;
           dx -= OFF[piece][0];
           dy -= OFF[piece][1];
         }
       }
       const d = Math.hypot(dx, dy);
       if (col === undefined) {
-        if (d > R * 2.2) continue;
+        if (d > R * 2.3) continue;
         const ang = Math.atan2(dy, dx);
         const rad = radAt(ang, dy);
         if (d <= rad) {
-          col = cracked ? INK : colorAt(dx, dy, d, rad) ?? INK;
+          col = cracked ? INK : colorAt(dx, dy, d, rad, ang) ?? INK;
         } else if (fireG > 0) {
-          // 火焰：邊緣有顏色的地方往外冒火
-          let ec = null;
+          // 火焰：邊緣有顏色的地方往外冒火（頭的形狀不變），火也是這個人的顏色
+          let ev = 0;
           if (cracked) {
-            // 裂開的頭：火從裂縫的兩端冒出來
             const ex = Math.cos(ang) * rad, ey = Math.sin(ang) * rad;
-            if (Math.abs(ex - crackX(ey, 0)) < 3.5 * Math.max(1, s) || Math.abs(ex - crackX(ey, 1)) < 3.5 * Math.max(1, s)) ec = newPal[(Math.floor(t * 3 + ang * 2) % newPal.length + newPal.length) % newPal.length];
-          } else for (const f of [0.92, 0.8, 0.65]) {
-            const er = rad * f;
-            ec = colorAt(Math.cos(ang) * er, Math.sin(ang) * er, er, rad);
-            if (ec) break;
+            const e = Math.min(Math.abs(ex - crackX(ey, 0)), Math.abs(ex - crackX(ey, 1)));
+            ev = e < gapW * 1.5 ? 0.9 : 0;
+          } else {
+            for (const f of [0.92, 0.8, 0.65]) {
+              const er = rad * f;
+              const cc = colorAt(Math.cos(ang) * er, Math.sin(ang) * er, er, rad, ang);
+              if (cc) {
+                ev = 0.9;
+                break;
+              }
+            }
           }
-          if (!ec) continue;
+          if (!ev) continue;
           const F = R * 0.9 * fireG * (0.55 + 0.45 * Math.sin(t * 9 + ang * 7)) * (0.6 + 0.5 * Math.max(0, -Math.sin(ang)));
           const out = d - rad;
           if (out > F || Math.sin(t * 13 + ang * 17 + out * 0.6) < -0.65) continue;
           const qf = out / F;
-          col = qf < 0.4 ? ec : qf < 0.75 ? YEL : RED;
+          col = rc(Math.max(1.01 / RL, 0.999 - qf * 0.75)); // 根部最亮，往尖端越暗
         } else continue;
       }
       const i = (y * N + x) * 4;
@@ -267,27 +290,25 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   const shake = u >= 0 && u < 0.5 ? Math.round(Math.sin(u * 60) * 1.2) : 0;
   g.drawImage(c, Math.round(hx - ox) + shake, Math.round(hy - oy));
 
-  const palNow = PAL[L.inner ?? "base"];
-  const flow = (i) => palNow[(Math.floor(t * 2 + i) % palNow.length + palNow.length) % palNow.length];
-
   // ── 第二層：外形的道具 ──
   if (L.outer === "knife") drawKnife(p, g, cx, by, hy, R, S, t, anim("knife") ? u : 9);
-  if (L.outer === "chain") drawChains(p, cx, by, hx, hy, R, S, k, anim("chain") ? u : 9);
+  if (L.outer === "chain") drawChains(p, cx, by, hx, hy, R, S, 1, anim("chain") ? u : 9);
   if (cracked) {
-    // 身體也裂開，縫裡有顏色
+    // 身體也裂開，縫裡是這個人的顏色
     const pts = [[cx - R * 0.1, by - R * 1.4], [cx + R * 0.2, by - R * 1.1], [cx - R * 0.15, by - R * 0.75], [cx + R * 0.25, by - R * 0.4], [cx, by]];
     for (let i = 0; i < pts.length - 1; i += 1) {
-      p.line(pts[i][0] - 1, pts[i][1], pts[i + 1][0] - 1, pts[i + 1][1], "#000000");
-      p.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], flow(i));
+      p.line(pts[i][0] - 1, pts[i][1], pts[i + 1][0] - 1, pts[i + 1][1], rampHex[2]);
+      p.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], flowHex(i));
+      p.line(pts[i][0] + 1, pts[i][1], pts[i + 1][0] + 1, pts[i + 1][1], rampHex[2]);
     }
-    p.line(cx + R * 0.2, by - R * 1.1, cx + R * 0.9, by - R * 0.9, flow(3));
-    p.line(cx - R * 0.15, by - R * 0.75, cx - R * 1.0, by - R * 0.6, flow(1));
+    p.line(cx + R * 0.2, by - R * 1.1, cx + R * 0.9, by - R * 0.9, flowHex(3));
+    p.line(cx - R * 0.15, by - R * 0.75, cx - R * 1.0, by - R * 0.6, flowHex(1));
   }
 
   // ── 第三層：人格 ──
-  if (L.persona === "key") drawKeyhole(p, g, cx, by, hx, hy, R, S, t, anim("key") ? u : 9, palNow);
+  if (L.persona === "key") drawKeyhole(p, g, cx, by, hx, hy, R, S, t, anim("key") ? u : 9, rampHex.slice(2));
   if (L.persona === "flower") {
-    // 花瓣往四周飄
+    // 花瓣往四周飄（這個人的亮色）
     for (let i = 0; i < 16; i += 1) {
       const life = (t * 0.22 + i / 16) % 1;
       const a = i * 2.4 + Math.sin(t * 0.5 + i) * 0.3;
@@ -295,7 +316,7 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       const x = hx + Math.cos(a) * dist, y = hy + Math.sin(a) * dist * 0.8 + Math.sin(t * 2 + i) * 2;
       const sz = Math.max(1, Math.round((2.2 - life * 1.2) * S));
       g.globalAlpha = life > 0.75 ? (1 - life) * 4 : 1;
-      p.rect(x, y, sz, sz, ["#ffb0c8", "#fff0f4", "#ffd27a", "#ff7aa8"][i % 4]);
+      p.rect(x, y, sz, sz, bright1[i % bright1.length]);
       g.globalAlpha = 1;
     }
   }
@@ -377,11 +398,11 @@ function drawKeyhole(p, g, cx, by, hx, hy, R, S, t, u, pal) {
   const r = R * 0.22;
   const colored = u < 1.0;
   const fill = (yy, i) => (colored ? pal[(Math.floor(yy * 0.4 - t * 6) % pal.length + pal.length) % pal.length] : "#000000");
-  p.disc(kx, ky, r + 1, colored ? "#ffffff" : "#2a1636");
+  p.disc(kx, ky, r + 1, colored ? pal.at(-1) : pal[0]);
   p.disc(kx, ky, r, fill(0));
   for (let j = 0; j < R * 0.45; j += 1) {
     const hw = r * 0.5 + (j / (R * 0.45)) * r * 0.6;
-    p.rect(kx - hw - 1, ky + r * 0.6 + j, hw * 2 + 2, 1, colored ? "#ffffff" : "#2a1636");
+    p.rect(kx - hw - 1, ky + r * 0.6 + j, hw * 2 + 2, 1, colored ? pal.at(-1) : pal[0]);
     p.rect(kx - hw, ky + r * 0.6 + j, hw * 2, 1, fill(j));
   }
   // 潑出去的液體：變黑那一下一大片，之後一直慢慢往外散
