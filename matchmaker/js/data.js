@@ -35,7 +35,8 @@ export const TOKENS = {
   chain: { name: "鎖鏈", unit: "一條", tag: "穩健" },
   mirror: { name: "碎鏡", unit: "一面", tag: "合作" },
   match: { name: "火柴", unit: "一根", tag: "行動" },
-  key: { name: "鑰匙", unit: "一把", tag: "冒險" }
+  key: { name: "鑰匙", unit: "一把", tag: "冒險" },
+  flower: { name: "花", unit: "一朵", tag: "合作" }
 };
 
 // 人生節點：每個節點三段沒有文字的像素小畫面（scene），觀眾選最像自己的一段。
@@ -43,29 +44,29 @@ export const TOKENS = {
 export const NODES = [
   {
     name: "小時候",
-    ask: "比如小時候的經歷，哪一個畫面，讓你最有感觸呢？",
+    ask: "先從最早的時候說起吧。這三個畫面裡，哪一個，讓你心頭一緊？",
     opts: [
-      { id: "rainWait", token: "seed", line: "你一個人在雨裡等了很久吧……那段日子，在你心裡種下了一顆種子。" },
-      { id: "seawall", token: "feather", line: "你一個人坐在堤防上，看海看了很久。後來，你學會把事情放下，輕得像一根羽毛。" },
-      { id: "umbrella", token: "umbrella", line: "雨那麼大，你還是替牠撐著傘，自己淋濕了。你心裡，一直替誰撐著一把傘。" }
+      { id: "rainWait", token: "seed", line: "等了很久的人，心裡會留下一塊地方，一直在等天亮。" },
+      { id: "seawall", token: "feather", line: "你很早就學會一個人看海了……有些事，你比誰都放得下。" },
+      { id: "umbrella", token: "umbrella", line: "雨再大，你也先替別人擋。這份心，到現在都還在。" }
     ]
   },
   {
     name: "關係",
-    ask: "那在關係裡呢？哪一個畫面，最像你？",
+    ask: "再往後一點……人與人之間的事。哪一幕，你到現在還記得？",
     opts: [
-      { id: "cut", token: "knife", line: "線斷了，你轉身就走。那一下，在你心裡留下了一把刀。" },
-      { id: "bound", token: "chain", line: "火車開走了，線還纏在你手上。這條線，後來變成了鎖鏈。" },
-      { id: "crack", token: "mirror", line: "你開始懷疑鏡子裡的自己……心裡那面鏡子，就這樣裂了。" }
+      { id: "cut", token: "knife", line: "那一下，斷得很乾脆吧。斷口還沒長好，碰了還會疼。" },
+      { id: "bound", token: "chain", line: "車早就開走了，你手上卻還留著那一截。" },
+      { id: "crack", token: "mirror", line: "有一陣子，你不太敢看鏡子裡的自己，對吧。" }
     ]
   },
   {
     name: "現在",
-    ask: "那現在的你呢？",
+    ask: "最後，看看現在的你。哪一個，最像此刻的你？",
     opts: [
-      { id: "night", token: "match", line: "這麼晚了還不睡。你心裡有一根火柴，一直在燒。" },
-      { id: "door", token: "key", line: "你推開了一扇新的門。你手裡，握著一把鑰匙。" },
-      { id: "road", token: "seed", line: "山上那麼多條路，你還在找。不急，你心裡那顆種子，還在慢慢長。" }
+      { id: "night", token: "match", line: "夜這麼深了，你心裡那團火，還沒打算熄。" },
+      { id: "door", token: "key", line: "門後面是什麼你還不知道，可是你已經推開了。" },
+      { id: "sunrise", token: "flower", line: "天要亮了，你也正要打開自己。你身上的光，會讓人想靠近。" }
     ]
   }
 ];
@@ -107,12 +108,12 @@ export const ANSWERS = ["被你說中了", "有一點", "完全不是"];
 // 解面相時用的說法。
 export const TRAIT_WORD = { 創新: "靈光", 分析: "心眼", 行動: "衝勁", 合作: "人情", 冒險: "火氣", 穩健: "定力" };
 export const TRAIT_READ = {
-  創新: "你是那種洗澡洗到一半會衝出來寫點子的人吧？",
-  分析: "你是那種買個東西要比價三天的人吧？",
-  行動: "你是先衝了再說的人吧？",
-  合作: "你是那種團購一定會幫大家揪的人吧？",
-  冒險: "你是那種看到「禁止進入」反而想進去的人吧？",
-  穩健: "你是那種出門一定帶傘的人吧？"
+  創新: "你的心裡有一片還沒長成的林子，什麼都可能冒出來。",
+  分析: "你看人看事，總比別人多看一層，所以也比別人多累一點。",
+  行動: "你是那種火一點就著的人，等不了，也不想等。",
+  合作: "你心裡住著很多人，唯獨很少留位置給自己。",
+  冒險: "你的心是往外飛的，關不住，也不該關。",
+  穩健: "你像一座山，大家都靠著你，可是山也會累。"
 };
 
 const NUM = ["零", "一", "兩", "三", "四", "五"];
@@ -127,7 +128,7 @@ export const num = (n) => NUM[n] ?? String(n);
 export const DESIGNERS = [
   { id: "A", name: "組員一", marks: ["umbrella", "chain", "match"], wish: "冒險", poem: "我習慣把大家顧好，想找一個會拉著我去冒險的人。", open: true },
   { id: "B", name: "組員二", marks: ["feather", "knife", "key"], wish: "合作", poem: "我一個人走慣了，想找一個願意跟我一起想的人。", open: true },
-  { id: "C", name: "組員三", marks: ["seed", "mirror", "seed"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
+  { id: "C", name: "組員三", marks: ["seed", "mirror", "flower"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
 ];
 
 // 選人時，媒婆依候選人的身分介紹。

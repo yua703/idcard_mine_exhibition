@@ -146,6 +146,27 @@ export function drawGlass(p, ox, oy, t) {
   g.restore();
 }
 
+/** 鏡面裂痕（progress 0→1 慢慢裂開）。 */
+function drawGlassCracks(p, oy, progress) {
+  const v = Math.max(0, Math.min(1, progress));
+  if (v <= 0) return;
+  const c = { x: GLASS.x + GLASS.w * 0.62, y: GLASS.y + oy + GLASS.h * 0.3 };
+  const arms = [[-40, 28], [-30, -12], [32, -14], [30, 30], [-6, 34], [10, -16]];
+  for (const [ax, ay] of arms) {
+    let px = c.x, py = c.y;
+    for (let i = 1; i <= 4; i += 1) {
+      const u = i / 4;
+      if (u > v + 0.01) break;
+      const nx = c.x + ax * u + (i % 2 ? 2 : -2), ny = c.y + ay * u + (i % 2 ? -1 : 1);
+      p.line(px, py + 1, nx, ny + 1, "#5a5470");
+      p.line(px, py, nx, ny, "#ffffff");
+      px = nx;
+      py = ny;
+    }
+  }
+  p.disc(c.x, c.y, 1, "#ffffff");
+}
+
 // ───────── 手（扶著鏡框）─────────
 const SKIN = "#f0cdbd", SKIN_D = "#d9a493", SKIN_L = "#fbe6d8", NAIL = "#7a2a8a", NAIL_L = "#b04ac0", RING = "#e8b83a";
 function hand(p, x, y, dir) {
@@ -227,7 +248,9 @@ export function drawMirrorScene(p, t, { marks = [], hitAt = -99, glow = 0 } = {}
   g.rect(GLASS.x, GLASS.y + oy, GLASS.w, GLASS.h);
   g.clip();
   const sp = soulSpot(t);
-  drawSoul(g, sp.x, sp.by, t, marks, { s: sp.s, hitAt, metal: true, rim: "#8a2ab0" });
+  // 碎鏡：鏡子先裂開（下一秒鏡中的人影才跟著裂）
+  if (marks.includes("mirror")) drawGlassCracks(p, oy, marks.at(-1) === "mirror" ? (t - hitAt) / 0.35 : 1);
+  drawSoul(g, sp.x, sp.by, t, marks, { s: sp.s, hitAt });
   if (glow > 0) {
     g.globalAlpha = glow * 0.5;
     p.rect(GLASS.x, GLASS.y + oy, GLASS.w, GLASS.h, "#fff6e0");

@@ -54,6 +54,20 @@ const SCENES = {
     rain(p, t);
     // 雨不會淋進站牌底下
     p.rect(16, 15, 26, 19, "#5a2ee099");
+    // 一台冷色的車開過去，車燈照亮雨絲
+    const carX = ((t * 30) % 160) - 50;
+    if (carX > -30 && carX < 80) {
+      p.rect(carX, 28, 26, 5, "#2a7ad8");
+      p.rect(carX + 5, 24, 15, 4, "#4a9aff");
+      p.rect(carX + 7, 25, 5, 2, "#a8e8ff");
+      p.rect(carX + 13, 25, 5, 2, "#a8e8ff");
+      p.rect(carX + 25, 29, 2, 2, "#fff6a0");
+      p.disc(carX + 6, 33, 2, "#120e24");
+      p.disc(carX + 20, 33, 2, "#120e24");
+      p.g.globalAlpha = 0.35;
+      for (let j = 0; j < 4; j += 1) p.rect(carX + 27, 28 + j, 10 + j * 3, 1, "#fff6a0");
+      p.g.globalAlpha = 1;
+    }
     const look = Math.floor(t / 1.6) % 2;
     fig(p, 29, 34);
     p.px(look ? 27 : 31, 23, "#ffd84a");
@@ -72,6 +86,11 @@ const SCENES = {
     for (let y = 25; y < 34; y += 2) p.rect(46 + ((y * 3) % 5), y, 8 - (y - 25) / 2, 1, "#ffd27a");
     p.rect(0, 34, SCENE_W, 10, "#5a4a58");
     p.rect(0, 34, SCENE_W, 1, "#8a7a88");
+    // 暖色的路人在堤防上走過去，只有小人坐著不動
+    for (let i = 0; i < 3; i += 1) {
+      const x = ((t * (6 + i * 2) + i * 31) % 96) - 12;
+      fig(p, x, 40, { color: ["#ff8a3c", "#ffb05a", "#ff6a7a"][i], walk: t * 8 + i, small: true });
+    }
     fig(p, 22, 34, {});
     p.rect(21, 32, 5, 2, ME);
     for (let i = 0; i < 2; i += 1) {
@@ -102,6 +121,14 @@ const SCENES = {
     p.px(50, 28, "#ffb347");
     p.px(52, 28, "#ffb347");
     p.px(45, 30 + (Math.floor(t * 3) % 2), "#ffb347");
+    // 更多小貓擠在傘下
+    for (const [x, c] of [[52, "#ffffff"], [41, "#7a5a4a"], [55, "#ffd27a"]]) {
+      p.rect(x, 32, 4, 2, c);
+      p.rect(x + 3, 30, 2, 2, c);
+      p.px(x + 3, 29, c);
+      p.px(x + 4, 29, c);
+      p.px(x - 1, 31 - (Math.floor(t * 4 + x) % 2), c);
+    }
     fig(p, 40, 34, { arm: 2 });
     p.rect(41, 26, 5, 1, ME);
     const d = Math.floor(t * 6) % 3;
@@ -186,46 +213,66 @@ const SCENES = {
     fig(p, 34, 34, {});
     p.rect(35, 26 + (Math.floor(t * 8) % 2), 4, 1, ME);
   },
-  // 小人推開一扇發光的門，門外是很鮮豔的新世界
+  // 三條路，盡頭各有一扇不同顏色、會發光的門；小人走向其中一扇推開
   door(p, t) {
-    sky(p, ["#5a0a4a", "#6a0e58", "#7a1266"], "#3a0a30", 36);
-    const u = Math.min(1, (t % 4) / 2);
-    const cols = ["#ff3355", "#ff8a2a", "#ffd84a", "#46e0a8", "#38a8ff", "#8f5cff"];
-    p.rect(34, 6, 20, 30, "#2a0420");
-    const open = Math.round(18 * u);
-    for (let x = 0; x < open; x += 1) {
-      for (let y = 0; y < 28; y += 1) {
-        const k = Math.floor((x + y * 0.5 - t * 6) / 3);
-        p.px(35 + x, 7 + y, cols[((k % 6) + 6) % 6]);
+    sky(p, ["#1a0a2a", "#22103a", "#2a1448"], "#140820", 22);
+    for (let i = 0; i < 6; i += 1) if (Math.floor(t * 2 + i) % 3) p.px((i * 13) % 72, 3 + (i * 7) % 12, "#ffffff");
+    const doors = [[14, "#ff3b6a"], [36, "#ffd84a"], [58, "#38e0ff"]];
+    const u = Math.min(1, (t % 4.5) / 2.2);
+    for (const [x, c] of doors) {
+      // 往門延伸的路
+      for (let y = 22; y < 44; y += 1) {
+        const v = (y - 22) / 22;
+        const rx = 36 + (x - 36) * (1 - v);
+        p.rect(rx - (1 + v * 3), y, 2 + v * 6, 1, "#3a2050");
       }
+      p.rect(x - 4, 9, 9, 13, "#0a0410");
+      const open = x === 36 ? Math.round(7 * u) : 0;
+      p.g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 3 + x);
+      p.rect(x - 6, 7, 13, 17, c);
+      p.g.globalAlpha = 1;
+      p.rect(x - 3, 10, 7, 12, c);
+      if (open) p.rect(x - 3, 10, open, 12, "#ffffff");
+      p.frame(x - 4, 9, 9, 13, "#2a0a20");
     }
-    p.rect(35 + open, 7, Math.max(1, 18 - open), 28, "#c9a24a");
-    p.frame(33, 5, 22, 32, "#ffd84a");
-    for (let i = 0; i < 8 && u > 0.3; i += 1) {
-      const x = 44 - ((t * 10 + i * 9) % 40);
-      p.px(x, 36 + (i % 3), cols[i % 6]);
-    }
-    const fx = u < 1 ? 22 : 22 + Math.min(18, ((t % 4) - 2) * 9);
-    fig(p, fx, 36, { walk: u >= 1 ? t * 9 : 0 });
+    const fy = 42 - Math.min(1, (t % 4.5) / 3) * 16;
+    fig(p, 36, fy, { walk: t * 8, small: fy < 32 });
   },
-  // 山頂的岔路，好幾條路往遠方延伸，小人慢慢往前走
-  road(p, t) {
-    sky(p, ["#7af0d8", "#5ad8c8", "#3ac0b8"], "#1a8a6a", 16);
-    p.oval(14, 18, 18, 6, "#2aa088");
-    p.oval(58, 17, 20, 7, "#2aa088");
-    p.rect(0, 18, SCENE_W, 26, "#1a8a6a");
-    for (let i = 0; i < 3; i += 1) p.oval(((i * 30 + t * 3) % 90) - 10, 6 + i * 3, 5, 1, "#e8fff8");
-    const roads = [[-26, "#ffe9a0"], [0, "#fff6d0"], [26, "#ffe9a0"]];
-    for (const [dx, c] of roads) {
-      for (let y = 18; y < 44; y += 1) {
-        const v = (y - 18) / 26;
-        const x = 36 + dx * (1 - v) * 1.1;
-        const w = Math.round(1 + v * 5);
-        p.rect(x - w / 2, y, w, 1, c);
-      }
+  // 清晨的山頂，太陽剛升起，小人張開雙手，鳥往外飛
+  sunrise(p, t) {
+    const u = (t % 6) / 6;
+    sky(p, ["#ff8aa8", "#ffa88a", "#ffc87a", "#ffe08a"], "#3a8a6a", 30);
+    const sunY = 30 - u * 8;
+    p.disc(36, sunY, 9, "#fff0a0");
+    p.disc(36, sunY, 7, "#ffffff");
+    p.g.globalAlpha = 0.35;
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + t * 0.2;
+      p.line(36, sunY, 36 + Math.cos(a) * 22, sunY + Math.sin(a) * 22, "#fff6d0");
     }
-    const u = (t % 5) / 5;
-    fig(p, 36, 43 - u * 10, { walk: t * 6, small: u > 0.5 });
+    p.g.globalAlpha = 1;
+    p.oval(12, 32, 22, 6, "#4aa07a");
+    p.oval(62, 33, 22, 6, "#4aa07a");
+    p.rect(0, 32, SCENE_W, 12, "#3a8a6a");
+    p.oval(36, 36, 18, 5, "#2a6a4a");
+    // 花
+    for (let i = 0; i < 7; i += 1) p.px(8 + i * 9, 38 + (i % 3), ["#ffb0c8", "#ffffff", "#ffd27a"][i % 3]);
+    // 鳥往外飛
+    for (let i = 0; i < 4; i += 1) {
+      const b = (t * 0.4 + i / 4) % 1;
+      const x = 36 + (i % 2 ? 1 : -1) * b * 40, y = 20 - b * 14 + i * 2;
+      const w = Math.floor(t * 6 + i) % 2;
+      p.px(x, y, "#2a1a24");
+      p.px(x - 1, y - w, "#2a1a24");
+      p.px(x + 1, y - w, "#2a1a24");
+    }
+    fig(p, 36, 34, {});
+    // 張開的雙手
+    const lift = Math.round(Math.sin(t * 1.5) * 1);
+    p.rect(32, 24 - lift, 3, 1, ME);
+    p.rect(30, 23 - lift, 2, 1, ME);
+    p.rect(38, 24 - lift, 3, 1, ME);
+    p.rect(41, 23 - lift, 2, 1, ME);
   },
 };
 

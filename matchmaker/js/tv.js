@@ -11,7 +11,7 @@
  *   1 開場　2 人生小畫面　3 洗牌　4 抽牌　5 看牌提問　6 選人　7 擲筊　8 揭曉
  *   （數字鍵會快轉到那一幕，然後停下來，用 N 或手機繼續）
  */
-import { NODES, TOKENS, PRELUDE, CARD, TAG_COLOR, TRAIT_READ, CAND_INTRO, num } from "./data.js";
+import { NODES, TOKENS, PRELUDE, CARD, TAG_COLOR, TRAIT_READ, TRAIT_WORD, CAND_INTRO, num } from "./data.js";
 import { counts, topTags, dealCards, pickCandidates, throwBlocks, rejectLine, reasons } from "./match.js";
 import { Pen } from "./pixel.js";
 import * as art from "./art.js";
@@ -265,9 +265,10 @@ async function opening(t) {
   Object.assign(lay, { full: true, curtainTo: 1, speed: 1 / 85 });
   await sleep(1900);
   set({ phase: "intro" });
-  await say("嗯……長得真好看。", 900);
-  await say("可是人的臉會騙人。", 800);
-  await say("人的一生所經歷的事，會改變一個人的面相。", 1000);
+  await say("嗯……生得真好看。", 900);
+  await say("可惜呀，皮相是最會騙人的東西。", 800);
+  await say("一個人走過什麼路，都會悄悄刻在他的面相上。", 1000);
+  await say("讓我替你，往回看一看。", 800);
   cancelled(t);
   return nodeIntro(0);
 }
@@ -288,7 +289,7 @@ async function nodeIntro(n) {
   await sleep(800);
   anim.tl = null;
   set({ memStage: "choose", busy: false });
-  say("在手機上選一段，往上滑交給我。", 300, { tap: false }).catch(() => {});
+  say("在手機上選一段，往上滑，交給我。", 300, { tap: false }).catch(() => {});
 }
 
 /** 觀眾選了一段經歷：小畫面飛上來，變成信物，打進鏡子裡的人影。 */
@@ -298,10 +299,12 @@ async function place(opt) {
   if (!o) return;
   set({ busy: true, memStage: "effect" });
   anim.fly = { scene: o.id, token: o.token, t0: performance.now() };
-  await sleep(1600);
+  await sleep(1000);
   anim.fly = null;
+  // 小畫面碎掉的那一刻，鏡子裡開始播這個經歷的效果（刀刺進來、鎖鏈纏上去……）
   anim.hitAt = performance.now() / 1000;
   set({ marks: [...S.marks, o.token] });
+  await sleep(1800);
   await say(o.line, 1300);
   if (S.marks.length >= NODES.length) return read();
   return nodeIntro(S.node + 1);
@@ -312,9 +315,7 @@ async function read() {
   anim.flash = performance.now();
   await sleep(700);
   const f = faceList();
-  const list = [...new Set(f)].map((id) => TOKENS[id].unit + TOKENS[id].name);
-  const text = list.length > 1 ? list.slice(0, -1).join("、") + "，還有" + list.at(-1) : list[0];
-  await say(`你心裡裝著${text}。`, 1000);
+  await say("嗯……我看清楚了。", 1000);
   const [a] = topTags(f);
   await say(TRAIT_READ[a], 1200);
   // 布幕關上，換成左右兩邊的版面（媒婆回到水晶球後面），再拉開
@@ -327,7 +328,7 @@ async function read() {
   Object.assign(lay, { curtainTo: 1, speed: 1 / 60 });
   await sleep(1300);
   set({ busy: false });
-  await say("來，用手指在手機上攪一攪，幫你洗牌。", 300, { tap: false });
+  await say("面相看完了，接下來問問天意。用手在手機上攪一攪，把牌洗開。", 300, { tap: false });
 }
 
 let shuffleDone = false;
@@ -344,10 +345,10 @@ function shuffle(d) {
 
 async function afterShuffle() {
   set({ busy: true });
-  await say("好……我大概知道你是怎樣的人了。", 800);
+  await say("好，牌記住你了。", 800);
   set({ cards: dealCards(faceList()), cardIdx: -1, cardRejected: [], phase: "pick", busy: false });
   shuffleDone = false;
-  await say("抽一張。看看你現在的運勢，還有你命中需要的貴人。", 300, { tap: false });
+  await say("憑感覺，抽一張。別想，手會比腦袋誠實。", 300, { tap: false });
 }
 
 async function pick(i) {
@@ -360,7 +361,7 @@ async function pick(i) {
   await say(`${card.star}……${card.fortune}`, 900);
   const q = card.ask[c.kind];
   if (S.cardRejected.length >= 2) {
-    await say(q.replace(/？$/, "。") + "這是最後一張，牌不會騙你。", 900);
+    await say("只剩這一張了……牌不會騙人。" + q.replace(/？$/, "。"), 900);
     return acceptCard(0);
   }
   set({ question: q });
@@ -373,7 +374,7 @@ async function confirm(k) {
   if (k === 0 || k === 1) return acceptCard(k);
   const rejected = [...S.cardRejected, S.cardIdx];
   set({ busy: true, cardRejected: rejected, question: "" });
-  await say("嗯？那這張牌不是給你的。心比牌誠實，再抽一張。", 400);
+  await say("哦？那這張不屬於你。心比牌誠實，再抽一次。", 400);
   const left = [0, 1, 2].filter((x) => !rejected.includes(x));
   if (left.length === 1) {
     set({ cardIdx: -1, busy: false });
@@ -386,12 +387,12 @@ async function acceptCard(k) {
   const c = S.cards.at(S.cardIdx);
   const tag = c.tag;
   set({ busy: true, wish: tag, answered: true, question: "" });
-  await say(k === 1 ? "有一點，就是很多。" : "果然。牌不會騙人。", 700);
-  await say(c.kind === "same" ? `你不缺「${tag}」，你缺的是一個懂你的同類。` : `你命中，缺了一點「${tag}」。`, 900);
+  await say(k === 1 ? "有一點，就是很多了。" : "嗯，我就知道。", 700);
+  await say(c.kind === "same" ? `你身上的${TRAIT_WORD[tag]}夠多了，你缺的，是一個懂這份${TRAIT_WORD[tag]}的人。` : `你命裡，缺一點${TRAIT_WORD[tag]}。`, 900);
   await say(`你的貴人，是${CARD[tag].need}。${CARD[tag].hope}`, 1200);
   const cands = pickCandidates(faceList(), tag);
   set({ cands, phase: "choose", chosen: -1 });
-  await say("我這裡有三位，臉和名字都先不給你看。讀他寫的話，選一位吧。", 200, { tap: false });
+  await say("我這裡有三個人，臉和名字先不給你看。讀讀他們留下的話，跟著心走。", 200, { tap: false });
   set({ busy: false });
 }
 
@@ -403,7 +404,7 @@ async function choose(i) {
   if (!S.adviceUsed && better && better.x.score >= c.score + 1) {
     set({ busy: true, chosen: i, adviceUsed: true, advice: { from: i, to: better.k } });
     set({ phase: "advice" });
-    await say(`嘖……其實我看第${num(better.k + 1)}位跟你更合。你還要堅持嗎？`, 200, { tap: false });
+    await say(`嘖……我看，第${num(better.k + 1)}位跟你的緣分更深。你還是要他嗎？`, 200, { tap: false });
     set({ busy: false });
     return;
   }
@@ -413,14 +414,14 @@ async function choose(i) {
 async function advice(keep) {
   const i = keep ? S.advice.from : S.advice.to;
   set({ busy: true });
-  await say(keep ? "好，有骨氣。那就看神明怎麼說。" : "聽媒婆的準沒錯。", 500);
+  await say(keep ? "好，有主見。那就交給神明。" : "聽我的，不會錯。", 500);
   return toThrow(i);
 }
 
 async function toThrow(i) {
   set({ chosen: i, phase: "throw", res: null, resText: "", busy: true });
-  await say("你選了他，但他選不選你，要問神明。", 600);
-  await say("一片是你，一片是他。把手機往上甩，擲筊！", 200, { tap: false });
+  await say("你選了他，可他選不選你，得問過神明。", 600);
+  await say("一片是你，一片是他。握緊手機，往上一甩。", 200, { tap: false });
   set({ busy: false });
 }
 
@@ -438,14 +439,14 @@ async function doThrow() {
   if (res.holy) {
     set({ resText: "聖筊" });
     addHearts(MID, 96, 24, "#ff6fa8");
-    await say("聖筊！成了！", 900);
+    await say("聖筊……神明點頭了。", 900);
     return reveal(c, res);
   }
   // 筊杯：聖筊＝一正一反（雙方都願意）；笑筊＝兩正（只有一方有意）；陰筊＝兩反（都不是彼此要的人）
   const label = res.mine ? "笑筊・你有意，他無心" : res.theirs ? "笑筊・他有意，你無心" : "陰筊";
   set({ resText: label });
   await say(rejectLine(c, S.wish, res), 1200);
-  await say("別灰心，在場也許有更適合你的人。再選一次。", 400, { tap: false });
+  await say("別急，緣分有時候要繞一點路。再選一次。", 400, { tap: false });
   c.rejected = true;
   set({ rejections: S.rejections + 1, phase: "choose", chosen: -1, res: null, resText: "", busy: false });
 }
@@ -456,10 +457,9 @@ async function reveal(c, res) {
     phase: "reveal",
     match: { name: c.d.name, marks: c.d.marks, wish: c.d.wish, myWish: S.wish, star: CARD[S.wish].star, reasons: lines, same: c.same }
   });
-  await say(`他是——${c.d.name}。`, 1200);
+  await say(`是他了——${c.d.name}。`, 1200);
   for (const line of lines) await say(line, 1300);
-  await say("其實不是我算得準，是你的心自己說的。", 1500);
-  await say(`剪下紅線，帶著它去找${c.d.name}吧。`, 400, { tap: false });
+  await say(`去吧。讓${c.d.name}親手替你剪下這條紅線。`, 400, { tap: false });
   set({ busy: false });
 }
 
