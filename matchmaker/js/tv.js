@@ -130,8 +130,8 @@ const sleep = (ms, t = tok) =>
 let sayId = 0;
 /**
  * 媒婆說一句話：一個字一個字打出來。
- * tap＝true（預設）：打完之後停住，等觀眾點一下手機才說下一句（打字中點一下＝直接顯示整句）。
- *   15 秒沒人點也會自己往下。快轉測試（數字鍵）時不等。
+ * tap＝true（預設）：打完之後停住，一定要等觀眾點一下手機才說下一句（打字中點一下＝直接顯示整句）。
+ *   不會自己往下跑。快轉測試（數字鍵）時不等；工作人員可以按 N 代替點手機。
  * tap＝false：說完停 hold 毫秒就繼續（用在觀眾正在操作時的提示）。
  */
 async function say(text, hold = 1400, { tap = true } = {}) {
@@ -161,9 +161,9 @@ async function say(text, hold = 1400, { tap = true } = {}) {
     return;
   }
   document.body.classList.add("waittap");
+  // 一定要等觀眾點手機才往下（不會自己跳）
   await new Promise((res) => {
     speech.next = res;
-    setTimeout(res, 15000);
   });
   speech.next = null;
   document.body.classList.remove("waittap");
@@ -535,9 +535,8 @@ function toast(text) {
   toastT = setTimeout(() => el.classList.remove("on"), 1600);
 }
 
-// 太久沒動作就自動收攤（揭曉之後不算）。
+// 定時把狀態再送一次給手機（劇情不會因為沒動作就自己收攤，要工作人員按空白鍵）
 setInterval(() => {
-  if (!["idle", "reveal", "bye"].includes(S.phase) && Date.now() - lastAct > 150000) run(closeAndReset);
   link?.send({ type: "state", s: publicState() });
 }, 2000);
 

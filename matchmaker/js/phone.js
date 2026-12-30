@@ -107,7 +107,7 @@ function showLine() {
   $("prayBtn").hidden = !last;
   $("preTap").hidden = last;
   act("line", { i: pre.i });
-  if (!last) pre.timer = setTimeout(nextLine, 3400);
+  // 不會自己換下一句，要觀眾點一下
 }
 function nextLine() {
   if (!pre.on || pre.praying || pre.i >= PRELUDE.length - 1) return;
