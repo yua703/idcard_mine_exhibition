@@ -16,6 +16,7 @@ import { Pen } from "./pixel.js";
 import * as art from "./art.js";
 import { drawSoul, drawToken, soulAnchor, soulWrist } from "./soul.js";
 import { drawScene, SCENE_W, SCENE_H } from "./scenes.js";
+import { drawMirrorScene, anchorAt } from "./mirror.js";
 import { canvas } from "./pixel.js";
 import { openLink, newRoom } from "./link.js";
 
@@ -36,7 +37,8 @@ let lastAct = 0;
 const anim = { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 };
 // 版面：split＝左邊佔的比例；curtain＝全螢幕布幕打開的程度（0 關、1 開）。
 const IDLE_SPLIT = 0.34, PLAY_SPLIT = 0.62;
-const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1, speed: 1 / 50, card: 0 };
+// full＝全螢幕媒婆拿鏡子（人生小畫面那一段）；dim＝畫面變暗的程度（出現時間軸時）
+const lay = { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1, speed: 1 / 50, card: 0, full: false, dim: 0, dimTo: 0 };
 
 function fresh() {
   return {
@@ -46,6 +48,7 @@ function fresh() {
     busy: false,
     line: -1,
     node: 0,
+    memStage: "",
     marks: [],
     shuffle: 0,
     cards: [],
@@ -75,6 +78,7 @@ function publicState() {
     busy: S.busy,
     line: S.line,
     node: S.node,
+    memStage: S.memStage,
     marks: S.marks,
     shuffle: S.shuffle,
     cards: S.cards.map((c, i) => (i === S.cardIdx || S.cardRejected.includes(i) ? c : { hidden: true })),
@@ -147,7 +151,8 @@ function reset() {
   link?.close();
   S = fresh();
   Object.assign(anim, { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0, hitAt: -99 });
-  Object.assign(lay, { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1 });
+  Object.assign(lay, { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1, full: false, dim: 0, dimTo: 0 });
+  anim.tl = null;
   anim.cutScene = 0;
   document.body.classList.remove("cutscene");
   link = openLink(S.room, "tv", onMessage, (st) => ($("netState").textContent = st));
@@ -197,7 +202,7 @@ function onMessage(msg) {
   if (a === "line" && S.phase === "prelude") return set({ line: Number(msg.i) });
   if (S.busy) return;
   if (a === "pray" && S.phase === "prelude") run(opening);
-  else if (a === "memory" && S.phase === "memory" && Number(msg.node) === S.node) run(() => place(Number(msg.opt)));
+  else if (a === "memory" && S.phase === "memory" && S.memStage === "choose" && Number(msg.node) === S.node) run(() => place(Number(msg.opt)));
   else if (a === "shuffle" && S.phase === "shuffle") shuffle(msg.d);
   else if (a === "pick" && S.phase === "pick") run(() => pick(msg.i));
   else if (a === "confirm" && S.phase === "confirm") run(() => confirm(Number(msg.k)));
@@ -210,43 +215,59 @@ function onMessage(msg) {
 async function prelude() {
   lastAct = Date.now();
   set({ phase: "prelude", line: 0, busy: false });
-  Object.assign(lay, { split: PLAY_SPLIT, splitTo: PLAY_SPLIT, curtain: 0, curtainTo: 0 });
+  Object.assign(lay, { split: PLAY_SPLIT, splitTo: PLAY_SPLIT, curtain: 0, curtainTo: 0, full: true });
 }
 
-/** 拜完了：布幕拉開，媒婆開口。 */
+/** 拜完了：布幕拉開，媒婆拿著鏡子開口。 */
 async function opening(t) {
   set({ phase: "opening", busy: true });
-  Object.assign(lay, { curtainTo: 1, speed: 1 / 85 });
+  Object.assign(lay, { full: true, curtainTo: 1, speed: 1 / 85 });
   await sleep(1900);
   set({ phase: "intro" });
-  await say("嗯……你來了。", 800);
-  await say("人的臉會騙人，走過的路不會。", 900);
-  await say("讓我看看，你經歷過什麼。", 500);
+  await say("嗯……長得真好看。", 900);
+  await say("可是人的臉會騙人。", 800);
+  await say("人的一生所經歷的事，會改變一個人的面相。", 1000);
   cancelled(t);
-  set({ phase: "memory", node: 0, busy: false });
-  await say("選一段最像你的，往上滑交給我。", 300);
+  return nodeIntro(0);
 }
 
-/** 觀眾選了一段經歷：小畫面飛上來，變成信物，打進人影。 */
+/**
+ * 每一個人生節點：
+ *   畫面變暗 → 前面壓上時間軸、三張小畫面降下來 → 媒婆提問
+ *   → 三張小畫面往下滑（滑進觀眾的手機）、畫面恢復清楚 → 等觀眾選
+ */
+async function nodeIntro(n) {
+  set({ phase: "memory", node: n, memStage: "timeline", busy: true });
+  anim.tl = { t0: performance.now(), out: 0 };
+  lay.dimTo = 0.72;
+  await sleep(1100);
+  await say(NODES[n].ask, 700);
+  anim.tl.out = performance.now();
+  lay.dimTo = 0;
+  await sleep(800);
+  anim.tl = null;
+  set({ memStage: "choose", busy: false });
+  say("在手機上選一段，往上滑交給我。", 300).catch(() => {});
+}
+
+/** 觀眾選了一段經歷：小畫面飛上來，變成信物，打進鏡子裡的人影。 */
 async function place(opt) {
   const node = NODES.at(S.node);
   const o = node?.opts[opt];
   if (!o) return;
-  set({ busy: true });
+  set({ busy: true, memStage: "effect" });
   anim.fly = { scene: o.id, token: o.token, t0: performance.now() };
   await sleep(1600);
   anim.fly = null;
   anim.hitAt = performance.now() / 1000;
-  addHearts(MID, 50, 6, "#ffffff");
   set({ marks: [...S.marks, o.token] });
-  await say(o.line, 1100);
+  await say(o.line, 1300);
   if (S.marks.length >= NODES.length) return read();
-  set({ node: S.node + 1, busy: false });
-  say("下一段。", 300).catch(() => {});
+  return nodeIntro(S.node + 1);
 }
 
 async function read() {
-  set({ busy: true, phase: "read" });
+  set({ busy: true, phase: "read", memStage: "" });
   anim.flash = performance.now();
   await sleep(700);
   const f = faceList();
@@ -255,7 +276,16 @@ async function read() {
   await say(`你心裡裝著${text}。`, 1000);
   const [a] = topTags(f);
   await say(TRAIT_READ[a], 1200);
-  set({ phase: "shuffle", shuffle: 0, busy: false });
+  // 布幕關上，換成左右兩邊的版面（媒婆回到水晶球後面），再拉開
+  Object.assign(lay, { curtainTo: 0, speed: 1 / 40 });
+  await sleep(1100);
+  Object.assign(lay, { full: false, split: PLAY_SPLIT, splitTo: PLAY_SPLIT });
+  speech.text = "";
+  renderSpeech();
+  set({ phase: "shuffle", shuffle: 0, busy: true });
+  Object.assign(lay, { curtainTo: 1, speed: 1 / 60 });
+  await sleep(1300);
+  set({ busy: false });
   await say("來，用手指在手機上攪一攪，幫你洗牌。", 300);
 }
 
@@ -415,7 +445,8 @@ function fakeStep() {
   if (S.busy) return false;
   const ph = S.phase;
   if (ph === "prelude") fake("pray");
-  else if (ph === "memory") fake("memory", { node: S.node, opt: Math.floor(Math.random() * 3) });
+  else if (ph === "memory" && S.memStage === "choose") fake("memory", { node: S.node, opt: Math.floor(Math.random() * 3) });
+  else if (ph === "memory") return false;
   else if (ph === "shuffle") fake("shuffle", { d: 400 });
   else if (ph === "pick") fake("pick", { i: [0, 1, 2].find((i) => !S.cardRejected.includes(i)) });
   else if (ph === "confirm") fake("confirm", { k: 0 });
@@ -555,29 +586,74 @@ function addHearts(x, y, n, color) {
   }
 }
 
-// 人影的位置（左邊舞台的正中間，身體貼著畫面下緣）
-const SOUL = { x: MID, by: art.H, s: 1.4 };
+// 時間軸：三個節點的位置
+const TL_Y = 100, TL_X = [64, 128, 192];
+const CARD_XS = [14, 92, 170], CARD_Y = 30;
+
+/** 全螢幕：媒婆拿鏡子 ＋（需要時）變暗、時間軸、三張小畫面、飛進鏡子的經歷。 */
+function drawFull(now, t) {
+  const glow = S.phase === "read" && anim.flash ? Math.max(0, 1 - (now - anim.flash) / 1500) : 0;
+  drawMirrorScene(pen, t, { marks: S.marks, hitAt: anim.hitAt, glow });
+  if (lay.dim > 0) {
+    g.globalAlpha = lay.dim;
+    pen.rect(0, 0, art.W, art.H, "#05030a");
+    g.globalAlpha = 1;
+  }
+  if (anim.tl) drawTimeline(now, t);
+  if (anim.fly) drawFly((now - anim.fly.t0) / 1000, t);
+}
+
+function drawTimeline(now, t) {
+  const el = (now - anim.tl.t0) / 1000;
+  const out = anim.tl.out ? (now - anim.tl.out) / 1000 : 0;
+  const a = Math.min(1, el / 0.5) * (out ? Math.max(0, 1 - out / 0.5) : 1);
+  // 時間軸：一條金線、三個節點
+  g.globalAlpha = a;
+  pen.rect(TL_X[0] - 20, TL_Y, TL_X[2] - TL_X[0] + 40, 1, "#c99a14");
+  TL_X.forEach((x, i) => {
+    const cur = i === S.node, done = i < S.node;
+    pen.disc(x, TL_Y, 4, "#2a1606");
+    pen.disc(x, TL_Y, 3, cur ? (Math.floor(t * 3) % 2 ? "#ff3b54" : "#ff7a84") : done ? "#d8a32e" : "#3a2a40");
+    if (done) drawToken(pen, S.marks[i], x, TL_Y - 10, t, 1);
+    if (cur) pen.rect(x - 1, TL_Y - 8, 3, 2, "#ff3b54");
+  });
+  g.globalAlpha = 1;
+  // 三張小畫面：一張一張降下來；提問完往下滑出畫面（滑進手機）
+  const node = NODES.at(S.node);
+  node?.opts.forEach((o, i) => {
+    const u = Math.min(1, Math.max(0, (el - 0.15 - i * 0.15) / 0.5));
+    const e = 1 - (1 - u) ** 3;
+    let y = -50 + (CARD_Y + 50) * e;
+    if (out) {
+      const v = Math.min(1, Math.max(0, (out - i * 0.08) / 0.55));
+      y += v * v * 130;
+    }
+    drawScene(scenePen, o.id, t + i * 0.37);
+    pen.rect(CARD_XS[i] - 2, y - 2, SCENE_W + 4, SCENE_H + 4, "#fff6e0");
+    pen.rect(CARD_XS[i] - 1, y - 1, SCENE_W + 2, SCENE_H + 2, "#2a1606");
+    g.drawImage(sceneCv, CARD_XS[i], Math.round(y));
+  });
+}
 
 /**
- * 經歷飛進人影：
- *   0～0.7 秒：小畫面從下面浮上來、停在中間
+ * 經歷飛進鏡子：
+ *   0～0.7 秒：小畫面從畫面下面浮上來、停在鏡子前
  *   0.7～1.0 秒：小畫面縮小、碎掉，變成信物
- *   1.0～1.6 秒：信物飛過去，插進／停在人影身上
+ *   1.0～1.6 秒：信物飛過去，插進／停在鏡中人影身上
  */
 function drawFly(el, t) {
   const { scene, token } = anim.fly;
-  const cx = MID, cy = 40;
+  const cx = 128, cy = 62;
   if (el < 1) {
     const u = Math.min(1, el / 0.7);
     const e = 1 - (1 - u) ** 3;
     const y = art.H + 30 + (cy - art.H - 30) * e;
-    const k = el < 0.7 ? 1.4 : 1.4 * (1 - (el - 0.7) / 0.3);
+    const k = el < 0.7 ? 1.2 : 1.2 * (1 - (el - 0.7) / 0.3);
     drawScene(scenePen, scene, t);
     const w = Math.max(1, Math.round(SCENE_W * k)), h = Math.max(1, Math.round(SCENE_H * k));
     pen.rect(cx - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, "#fff6e0");
     g.drawImage(sceneCv, Math.round(cx - w / 2), Math.round(y - h / 2), w, h);
     if (el > 0.7) {
-      // 碎片往外噴
       const v = (el - 0.7) / 0.3;
       for (let i = 0; i < 14; i += 1) {
         const a = i * 2.4;
@@ -588,16 +664,16 @@ function drawFly(el, t) {
   }
   const u = Math.min(1, (el - 1) / 0.6);
   const e = u * u;
-  const to = soulAnchor(token, SOUL.x, SOUL.by, SOUL.s);
+  const to = anchorAt(token, t);
   const x = cx + (to.x - cx) * e;
   const y = cy + (to.y - cy) * e - Math.sin(u * Math.PI) * 10;
-  drawToken(pen, token, x, y, t, 3 - u * 1.5);
+  drawToken(pen, token, x, y, t, 3 - u * 2);
 }
 
 /** 紅線：一端在水晶球座。人影出現時另一端綁在人影的右手；其他時候從畫面下緣出去（接到電視外的真紅線）。 */
 function drawString(t, bx, toMirror) {
   const x0 = bx - 12, y0 = art.boothReady() ? 95 : art.BOOTH.ballY + 22;
-  const end = toMirror ? soulWrist(SOUL.x, SOUL.by, SOUL.s) : { x: PLAY_X + 4, y: art.H };
+  const end = { x: PLAY_X + 4, y: art.H };
   const ctrl = toMirror ? { x: (x0 + end.x) / 2, y: Math.max(y0, end.y) + 14 } : { x: x0 - 20, y: y0 + 30 };
   let prev = null;
   for (let i = 0; i <= 20; i += 1) {
@@ -620,7 +696,11 @@ function frame(now) {
   if (Math.abs(lay.splitTo - lay.split) < 0.001) lay.split = lay.splitTo;
   lay.curtain += Math.sign(lay.curtainTo - lay.curtain) * Math.min(Math.abs(lay.curtainTo - lay.curtain), lay.speed);
   const LX = Math.round(art.W * lay.split);
-  document.body.classList.toggle("settled", lay.split === PLAY_SPLIT && lay.curtain === 1);
+  document.body.classList.toggle("settled", (lay.full || lay.split === PLAY_SPLIT) && lay.curtain === 1);
+  document.body.classList.toggle("full", lay.full);
+  lay.dim += Math.sign(lay.dimTo - lay.dim) * Math.min(Math.abs(lay.dimTo - lay.dim), 1 / 30);
+  document.body.classList.toggle("tl", !!anim.tl && !anim.tl.out && lay.dim > 0.4);
+  document.querySelectorAll("#tl b").forEach((b, i) => (b.style.color = i === S.node ? "#ff7a84" : i < S.node ? "#ffd27a" : "#6a5a50"));
 
   // 全螢幕剪紅線
   if (anim.cutScene) {
@@ -631,8 +711,10 @@ function frame(now) {
 
   const ph = S.phase;
   const playing = lay.split === PLAY_SPLIT;
-  art.drawBackdrop(pen, 0, LX, t);
-  if (!playing) art.drawEmpty(pen, LX, art.W - LX);
+  if (!lay.full) art.drawBackdrop(pen, 0, LX, t);
+  if (lay.full) {
+    // 全螢幕：不畫左右兩邊
+  } else if (!playing) art.drawEmpty(pen, LX, art.W - LX);
   else {
     const spell = speech.talking || ph === "throwing" ? 1 : 0;
     // 抽牌時（洗牌、抽牌、看牌）：水晶球變成牌，雙手捧著
@@ -650,7 +732,7 @@ function frame(now) {
       art.drawBooth(pen, LX, art.W - LX, t, { glow: glow + 0.25 * Math.sin(t * 3), spell });
     }
   }
-  pen.rect(LX, 0, 1, art.H, art.PAL.goldD);
+  if (!lay.full) pen.rect(LX, 0, 1, art.H, art.PAL.goldD);
 
   // 掃碼後的導入：整個畫面先黑掉
   if (ph === "prelude") {
@@ -659,25 +741,11 @@ function frame(now) {
     return;
   }
 
-  const soulPhase = ["opening", "intro", "memory", "read"].includes(ph) && playing;
-  if (playing && !soulPhase) drawString(t, LX + (art.W - LX) / 2, false);
-  if (soulPhase) {
-    // 人影後面一圈淡淡的光
-    g.globalAlpha = 0.35;
-    pen.disc(SOUL.x, SOUL.by - 2.45 * 20 * SOUL.s, 46, "#3a1d5c");
-    pen.disc(SOUL.x, SOUL.by - 2.45 * 20 * SOUL.s, 36, "#4a2470");
-    g.globalAlpha = 1;
-    drawString(t, LX + (art.W - LX) / 2, true);
-    drawSoul(g, SOUL.x, SOUL.by, t, S.marks, { s: SOUL.s, hitAt: anim.hitAt });
-    if (anim.fly) drawFly((now - anim.fly.t0) / 1000, t);
-    if (anim.flash) {
-      const u = (now - anim.flash) / 600;
-      if (u < 1) {
-        g.globalAlpha = 1 - u;
-        pen.rect(0, 0, PLAY_X, art.H, "#ffffff");
-        g.globalAlpha = 1;
-      }
-    }
+  if (lay.full) {
+    drawFull(now, t);
+  } else if (playing) drawString(t, LX + (art.W - LX) / 2, false);
+  if (lay.full) {
+    // 全螢幕畫面已經畫完
   } else if (ph === "shuffle") {
     anim.shuffle = Math.max(0, anim.shuffle - 0.01);
     anim.spin = (anim.spin ?? 0) + (0.4 + anim.shuffle * 6) / 60;
@@ -722,8 +790,8 @@ function frame(now) {
     });
     if (focus) drawThrow(now, t);
   } else if (["reveal", "bye"].includes(ph) && S.match) {
-    drawSoul(g, MID - 40, 70, t, S.marks, { s: 0.6 });
-    drawSoul(g, MID + 40, 70, t + 1.3, S.match.marks, { s: 0.6 });
+    drawSoul(g, MID - 40, 70, t, S.marks, { s: 0.6, metal: true, rim: "#8a2ab0" });
+    drawSoul(g, MID + 40, 70, t + 1.3, S.match.marks, { s: 0.6, metal: true, rim: "#8a2ab0" });
     art.heart(pen, MID - 2, 40 + Math.round(Math.sin(t * 4)), "#ff4d6d");
   }
 

@@ -21,6 +21,7 @@ const TINT = {
   feather: ["#e8e0ff", "#b8a8ff", "#ffffff"]
 };
 const BODY = "#0c0812", RIM = "#6a4aa0", EDGE = "#1a0b24";
+const WHITE = [255, 246, 236], INK = [10, 6, 16];
 
 const bufs = new Map();
 function buffer(n) {
@@ -57,7 +58,10 @@ export function soulAnchor(id, cx, by, s = 1) {
   );
 }
 
-export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) {
+// 流動金屬（鏡子裡的人影）：底是黑的，紅、橘、藍、青像液態金屬的反光一樣流過去
+const METAL = ["#ff2a2a", "#ff8a1e", "#2a2ad8", "#3ad8f0", "#ff2a2a", "#2a2ad8"];
+
+export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99, metal = false, rim = RIM } = {}) {
   const p = new Pen(g);
   const has = (id) => marks.filter((m) => m === id).length;
   const R = 20 * s;
@@ -72,7 +76,7 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   g.beginPath();
   g.rect(cx - R * 3, by - R * 2, R * 6, R * 2);
   g.clip();
-  p.oval(cx, by + R * 0.5, R * 1.9 + 1, R * 1.9 + 1, RIM);
+  p.oval(cx, by + R * 0.5, R * 1.9 + 1, R * 1.9 + 1, rim);
   p.oval(cx, by + R * 0.5 + 1, R * 1.9, R * 1.9, BODY);
   g.restore();
   p.rect(cx - R * 0.35, hy + R * 0.5, R * 0.7, R * 0.9, BODY);
@@ -83,7 +87,7 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   if (sinceHit < 0.6) sp = 0;
   const tt = (sinceHit < 0.6 ? hitAt : t) * sp + (sinceHit < 0.6 ? 0 : 0);
   const amp = has("umbrella") ? 0.5 : 1;
-  const pal = marks.length ? [...BASE.slice(0, Math.max(1, 7 - marks.length * 2)), ...marks.flatMap((m) => TINT[m] ?? [])] : BASE;
+  const pal = metal ? [...METAL, ...marks.flatMap((m) => (TINT[m] ?? []).slice(0, 2))] : marks.length ? [...BASE.slice(0, Math.max(1, 7 - marks.length * 2)), ...marks.flatMap((m) => TINT[m] ?? [])] : BASE;
   const palRGB = pal.map(rgb);
   const edge = rgb(EDGE);
   const N = Math.ceil(R * 4.2);
@@ -111,7 +115,17 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       if (d > rad) continue;
       const i = (y * N + x) * 4;
       let col;
-      if (d > rad - 1.2 * Math.max(1, s)) col = edge;
+      if (metal) {
+        // 黑色為底，反光的地方才有顏色；邊緣一圈淡淡的反光
+        const q = 20 / R;
+        const v = Math.sin(dx * 0.16 * q + tt * 1.3) + Math.sin(dy * 0.14 * q - tt * 1.1) + Math.sin((dx - dy) * 0.11 * q + tt * 0.8) + 0.6 * Math.sin(d * 0.2 * q - tt * 1.6);
+        const f = v * 0.9 + 6;
+        const band = f - Math.floor(f);
+        if (band < 0.22) col = palRGB[Math.floor(f) % pal.length];
+        else if (band < 0.27 && v > 1.5) col = WHITE;
+        else if (d > rad - 1.2 * Math.max(1, s) && Math.sin(ang * 3 + tt) > 0.3) col = palRGB[(Math.floor(ang * 2 + 20) + 1) % pal.length];
+        else col = INK;
+      } else if (d > rad - 1.2 * Math.max(1, s)) col = edge;
       else {
         const v = (d / rad) * 2.6 - tt * 0.9 + 0.5 * Math.sin(ang * 2 + tt * 0.7) + (dy / R) * 1.2;
         col = palRGB[((Math.floor(v) % pal.length) + pal.length) % pal.length];

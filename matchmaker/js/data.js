@@ -43,26 +43,29 @@ export const TOKENS = {
 export const NODES = [
   {
     name: "小時候",
+    ask: "比如小時候的經歷，哪一個畫面，讓你最有感觸呢？",
     opts: [
       { id: "rainWait", token: "seed", line: "你一個人在雨裡等了很久吧……那段日子，在你心裡種下了一顆種子。" },
-      { id: "rainWalk", token: "feather", line: "沒有人來，你就自己走回家了。從那時起，你學會把事情放下，輕得像一根羽毛。" },
-      { id: "umbrella", token: "umbrella", line: "傘給了別人，自己淋濕了。你心裡，一直替誰撐著一把傘。" }
+      { id: "seawall", token: "feather", line: "你一個人坐在堤防上，看海看了很久。後來，你學會把事情放下，輕得像一根羽毛。" },
+      { id: "umbrella", token: "umbrella", line: "雨那麼大，你還是替牠撐著傘，自己淋濕了。你心裡，一直替誰撐著一把傘。" }
     ]
   },
   {
     name: "關係",
+    ask: "那在關係裡呢？哪一個畫面，最像你？",
     opts: [
       { id: "cut", token: "knife", line: "線斷了，你轉身就走。那一下，在你心裡留下了一把刀。" },
-      { id: "bound", token: "chain", line: "他走遠了，你還拉著不放。這條線，後來變成了鎖鏈。" },
+      { id: "bound", token: "chain", line: "火車開走了，線還纏在你手上。這條線，後來變成了鎖鏈。" },
       { id: "crack", token: "mirror", line: "你開始懷疑鏡子裡的自己……心裡那面鏡子，就這樣裂了。" }
     ]
   },
   {
     name: "現在",
+    ask: "那現在的你呢？",
     opts: [
       { id: "night", token: "match", line: "這麼晚了還不睡。你心裡有一根火柴，一直在燒。" },
       { id: "door", token: "key", line: "你推開了一扇新的門。你手裡，握著一把鑰匙。" },
-      { id: "road", token: "seed", line: "還在找路，不急。你心裡那顆種子，還在慢慢長。" }
+      { id: "road", token: "seed", line: "山上那麼多條路，你還在找。不急，你心裡那顆種子，還在慢慢長。" }
     ]
   }
 ];

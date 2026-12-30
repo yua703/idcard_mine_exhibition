@@ -712,6 +712,7 @@ if (typeof Image !== "undefined") {
   }
 }
 export const boothReady = () => boothLoaded === BOOTH_FILES.length;
+export const boothImg = (k) => BIMG[k];
 const BALL_C = { x: 48.5, y: 76 };
 const FLAMES = [{ x: 12, y: 85 }, { x: 85, y: 89 }];
 

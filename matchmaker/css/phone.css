@@ -154,3 +154,8 @@ body[data-view="prelude"] .top, body[data-view="pray"] .top { display: none; }
 .scene.drag { transition: none; border-color: #ffe24a; }
 .scene.gone { transform: translateY(-120vh) scale(.6) !important; }
 .scene.fade { opacity: .15; pointer-events: none; }
+/* 小畫面從上面滑下來（跟電視上滑出去接在一起） */
+.scene { animation: dropin .55s cubic-bezier(.2,.8,.3,1) backwards; }
+.scene:nth-child(2) { animation-delay: .1s; }
+.scene:nth-child(3) { animation-delay: .2s; }
+@keyframes dropin { from { transform: translateY(-60vh); opacity: 0; } }

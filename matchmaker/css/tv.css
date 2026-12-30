@@ -86,3 +86,12 @@ body[data-phase="prelude"] #prelude { display: grid; }
 #preText { color: #f4ecdc; text-align: center; white-space: pre-line; font-size: calc(var(--u) * 6.4); line-height: 1.8; letter-spacing: .12em; font-family: "Noto Serif TC", "Songti TC", serif; animation: fadein 1.2s; }
 #preText .red { color: #ff3b54; }
 @keyframes fadein { from { opacity: 0; transform: translateY(calc(var(--u) * 2)); } }
+
+/* 全螢幕（媒婆拿鏡子）時：對話框放在最下方 */
+body.full #line { left: calc(var(--u) * 30) !important; top: calc(var(--u) * 119) !important; width: calc(var(--u) * 196) !important; height: calc(var(--u) * 22) !important; padding-top: calc(var(--u) * 2.2); }
+body.full #lineText { font-size: calc(var(--u) * 4.2); }
+body.full #wrap { box-shadow: calc(-1 * var(--ww)) 0 0 0 #120c10, var(--ww) 0 0 0 #120c10; }
+
+/* 時間軸的文字 */
+#tl b { display: grid; place-items: center; font-size: calc(var(--u) * 4); color: #c9a24a; letter-spacing: .2em; opacity: 0; transition: opacity .4s; }
+body.tl #tl b { opacity: 1; }

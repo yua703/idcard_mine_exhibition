@@ -46,6 +46,7 @@ function setView(v) {
 
 function render() {
   let v = VIEW[S.phase] ?? "wait";
+  if (v === "memory" && S.memStage !== "choose") v = "wait";
   if (v === "prelude") {
     startPrelude();
     if (pre.praying) v = "pray";
@@ -55,10 +56,10 @@ function render() {
   document.body.classList.toggle("is-busy", !!S.busy && !["prelude", "memory", "reveal", "cut", "bye"].includes(S.phase));
 
   if (v === "wait") {
-    $("waitTitle").textContent = S.phase === "read" ? "媒婆正在看你的心……" : S.phase === "opening" ? "布幕拉開了……" : S.phase === "intro" ? "媒婆在看你" : "請看電視";
+    $("waitTitle").textContent = S.phase === "memory" ? (S.memStage === "effect" ? "媒婆收下了……" : "抬頭看電視") : S.phase === "read" ? "媒婆正在看你的心……" : S.phase === "opening" ? "布幕拉開了……" : S.phase === "intro" ? "媒婆在看你" : "請看電視";
     $("waitText").textContent = "注意聽媒婆說話";
   }
-  const key = S.phase + "|" + S.question + "|" + S.node + "|" + S.cardRejected?.join() + "|" + S.cands?.map((c) => c.rejected).join() + "|" + !!S.match;
+  const key = S.phase + "|" + S.memStage + "|" + S.question + "|" + S.node + "|" + S.cardRejected?.join() + "|" + S.cands?.map((c) => c.rejected).join() + "|" + !!S.match;
   if (key !== lastKey) {
     lastKey = key;
     if (v === "memory") buildScenes();
@@ -176,7 +177,7 @@ function paintSoul(cv, marks, t, s = 0.55) {
   const g2 = cv.getContext("2d");
   g2.imageSmoothingEnabled = false;
   g2.clearRect(0, 0, cv.width, cv.height);
-  drawSoul(g2, cv.width / 2, cv.height, t, marks, { s });
+  drawSoul(g2, cv.width / 2, cv.height, t, marks, { s, metal: true, rim: "#8a2ab0" });
 }
 
 // ───────── 人生小畫面：往上滑 ─────────
