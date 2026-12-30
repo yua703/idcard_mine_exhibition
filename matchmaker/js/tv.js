@@ -466,8 +466,9 @@ async function reveal(c, res) {
     match: { name: c.d.name, marks: c.d.marks, wish: c.d.wish, myWish: S.wish, star: CARD[S.wish].star, reasons: lines, same: c.same }
   });
   recordMatch(c.d.id); // 等待畫面上多一條紅線
-  await say(`是他了——${c.d.name}。`, 1200);
-  for (const line of lines) await say(line, 1300);
+  // 配對成功後媒婆自己講完，不用再點；講完停在這裡，等組員按空白鍵剪紅線才回 QR code
+  await say(`是他了——${c.d.name}。`, 1800, { tap: false });
+  for (const line of lines) await say(line, 1500 + line.length * 90, { tap: false });
   await say(`去吧。讓${c.d.name}親手替你剪下這條紅線。`, 400, { tap: false });
   set({ busy: false });
 }
@@ -889,13 +890,20 @@ function frame(now) {
 /** 地板：往畫面深處延伸的廟埕地磚，讓筊有「丟到遠處」的感覺。 */
 const HORIZON = 62, VP = { x: MID, y: 40 };
 function drawFloor() {
-  for (let y = HORIZON; y < art.H; y += 1) pen.rect(0, y, PLAY_X, 1, y % 2 ? "#2a1020" : "#2e1224");
+  // 只畫在左半邊：格線不准壓到右邊的媒婆
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, PLAY_X, art.H);
+  g.clip();
+  for (let y = HORIZON; y < art.H; y += 1) pen.rect(0, y, PLAY_X, 1, y % 2 ? "#2a1020" : "#2c1122");
+  g.globalAlpha = 0.45; // 格線淡淡的就好
   for (let i = 0; i < 9; i += 1) {
     const y = HORIZON + Math.round(((i + 1) / 9) ** 2 * (art.H - HORIZON));
     pen.rect(0, y, PLAY_X, 1, "#4a1c30");
   }
   for (let i = -6; i <= 6; i += 1) pen.line(VP.x + i * 6, HORIZON, VP.x + i * 40, art.H, "#4a1c30");
   pen.rect(0, HORIZON, PLAY_X, 1, "#6a2a40");
+  g.restore();
 }
 
 function blockAt(x, y, yes, angle, sc) {
@@ -910,8 +918,12 @@ const LAND_Y = 100;
 function drawThrow(now, t) {
   drawFloor();
   if (S.phase !== "throwing") {
-    // 筊還在你手上：很靠近鏡頭、很大
+    // 筊還在你手上：很靠近鏡頭、很大。媒婆還在說話（還不能丟）時先淡淡的，能丟了才亮起來
+    const want = S.busy ? 0.35 : 1;
+    anim.blockA = (anim.blockA ?? want) + (want - (anim.blockA ?? want)) * 0.08;
+    g.globalAlpha = anim.blockA;
     BLOCK_X.forEach((x, k) => blockAt(MID + (k ? 20 : -20), 128 + Math.round(Math.sin(t * 3 + k) * 2), k === 0, Math.sin(t * 2 + k) * 0.2, 2));
+    g.globalAlpha = 1;
     return;
   }
   const el = (now - anim.throwAt) / 1000;
