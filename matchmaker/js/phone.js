@@ -245,9 +245,12 @@ function dragUp(el, done) {
 
 // ───────── 手機動作：拜拜時算穩不穩、洗牌時搖、擲筊時偵測往上甩 ─────────
 let shakeAcc = 0;
+const SHAKE_MIN = 9; // 多用力才算在搖（m/s²）
+const SHAKE_CAP = 95; // 每 0.15 秒最多前進多少（電視那邊 3200 算洗完）
 setInterval(() => {
   if (shakeAcc > 0 && S?.phase === "shuffle") {
-    act("shuffle", { d: Math.round(shakeAcc) });
+    // 每 0.15 秒最多算這麼多：再怎麼用力搖，也要搖大約 5 秒才洗得完
+    act("shuffle", { d: Math.round(Math.min(shakeAcc, SHAKE_CAP)) });
     navigator.vibrate?.(12);
   }
   shakeAcc = 0;
@@ -264,9 +267,10 @@ addEventListener("devicemotion", (e) => {
   if (S.phase === "throw" && ((lin != null && lin > 16) || all > 26)) fire("throw");
   // 洗牌：搖手機（越用力洗得越快）
   if (S.phase === "shuffle") {
+    // 門檻拉高：剛拿起手機、走路的晃動（大約 2～6）不算，要真的用力搖才算
     const m = lin != null ? lin : Math.max(0, all - 9.8);
-    if (m > 3) {
-      shakeAcc += (m - 3) * 22;
+    if (m > SHAKE_MIN) {
+      shakeAcc += (m - SHAKE_MIN) * 5;
       $("shaker").classList.remove("shake");
       void $("shaker").offsetWidth;
       $("shaker").classList.add("shake");

@@ -422,13 +422,13 @@ async function choose(i) {
 async function advice(keep) {
   const i = keep ? S.advice.from : S.advice.to;
   set({ busy: true });
-  await say(keep ? "好，有主見。那就交給神明。" : "聽我的，不會錯。", 500);
+  await say(keep ? `好，有主見。那就還是第${num(i + 1)}位，交給神明。` : `聽我的，換成第${num(i + 1)}位，不會錯。`, 500);
   return toThrow(i);
 }
 
 async function toThrow(i) {
   set({ chosen: i, phase: "throw", res: null, resText: "", busy: true });
-  await say("你選了他，可他選不選你，得問過神明。", 600);
+  await say(`你選了第${num(i + 1)}位。可他選不選你，得問過神明。`, 600);
   await say("一片是你，一片是他。握緊手機，往上一甩。", 200, { tap: false });
   set({ busy: false });
 }
@@ -467,7 +467,8 @@ async function reveal(c, res) {
   });
   recordMatch(c.d.id); // 等待畫面上多一條紅線
   // 配對成功後媒婆自己講完，不用再點；講完停在這裡，等組員按空白鍵剪紅線才回 QR code
-  await say(`是他了——${c.d.name}。`, 1800, { tap: false });
+  // 先講是第幾位，再揭曉名字：第幾位是排的順序，跟「組員一二三」不是同一個號碼
+  await say(`是他了——第${num(S.chosen + 1)}位，就是${c.d.name}。`, 1800, { tap: false });
   for (const line of lines) await say(line, 1500 + line.length * 90, { tap: false });
   await say(`去吧。讓${c.d.name}親手替你剪下這條紅線。`, 400, { tap: false });
   set({ busy: false });
