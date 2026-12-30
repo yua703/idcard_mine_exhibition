@@ -99,3 +99,7 @@ body.tl #tl b { opacity: 1; }
 /* 等觀眾點手機時，對話框右下角閃一個 ▼ */
 body.waittap #line::after { content: "▼"; position: absolute; right: calc(var(--u) * 3); bottom: calc(var(--u) * 1.5); color: #8c1d2c; font-size: calc(var(--u) * 3.4); animation: tvblink 1s infinite; }
 @keyframes tvblink { 50% { opacity: 0; } }
+
+/* 還沒開音樂時的小提示 */
+.bgm-hint { font-size: calc(var(--u) * 2.8); color: #9e2a2b; animation: tvblink 1.6s infinite; }
+body.bgm-on .bgm-hint { display: none; }

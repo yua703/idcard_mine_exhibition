@@ -3,7 +3,8 @@
  *
  * 隱藏按鍵（給工作人員）：
  *   空白鍵（或 Enter）：播全螢幕剪紅線動畫，然後回到 QR code，換下一位觀眾
- *   D：顯示／隱藏除錯資訊　F：全螢幕
+ *   D：顯示／隱藏除錯資訊　F：全螢幕　M：背景音樂靜音／取消
+ *   （背景音樂在第一次點畫面或按鍵時開始，瀏覽器規定的）
  *
  * 測試用快捷鍵（不用手機也能看每一幕）：
  *   N：替手機做下一個動作（一步一步看）
@@ -19,6 +20,7 @@ import { drawScene, SCENE_W, SCENE_H } from "./scenes.js";
 import { drawMirrorScene, anchorAt } from "./mirror.js";
 import { canvas } from "./pixel.js";
 import { openLink, newRoom } from "./link.js";
+import { toggleMute } from "./bgm.js";
 
 const $ = (id) => document.getElementById(id);
 const cv = $("stage");
@@ -460,6 +462,7 @@ addEventListener("keydown", (e) => {
     run(closeAndReset);
   } else if (e.key === "d" || e.key === "D") document.body.classList.toggle("debug");
   else if (e.key === "f" || e.key === "F") document.documentElement.requestFullscreen?.();
+  else if (e.key === "m" || e.key === "M") toast(toggleMute() ? "音樂：靜音" : "音樂：開");
   else if (e.key === "n" || e.key === "N") {
     if (!closing && !jumping) fakeStep() || toast("媒婆說話中，等一下再按");
   } else if (JUMP[e.key]) jumpTo(JUMP[e.key]);
