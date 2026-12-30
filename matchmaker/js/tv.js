@@ -20,7 +20,7 @@ import { drawScene, SCENE_W, SCENE_H } from "./scenes.js";
 import { drawMirrorScene, anchorAt } from "./mirror.js";
 import { canvas } from "./pixel.js";
 import { openLink, newRoom } from "./link.js";
-import { toggleMute } from "./bgm.js";
+import { toggleMute, blip, playSfx, duckMusic } from "./bgm.js";
 
 const $ = (id) => document.getElementById(id);
 const cv = $("stage");
@@ -145,7 +145,11 @@ async function say(text, hold = 1400, { tap = true } = {}) {
   while (speech.shown < text.length) {
     await sleep(80, t);
     if (id !== sayId) throw new Error("cancelled"); // 被下一句打斷，這段流程就停在這裡
-    speech.shown = speech.skip ? text.length : speech.shown + 1;
+    if (speech.skip) speech.shown = text.length;
+    else {
+      speech.shown += 1;
+      blip(text[speech.shown - 1]); // 每打出一個字嗶一聲
+    }
     renderSpeech();
   }
   speech.talking = false;
@@ -206,9 +210,13 @@ async function closeAndReset() {
     set({ phase: "bye", busy: true });
     anim.cutScene = performance.now();
     document.body.classList.add("cutscene");
-    await sleep(3500, t);
+    playSfx("scissors", 0.9); // 剪刀飛進來「鏘」→ 1.4 秒剪斷「喀嚓、ㄑㄧㄤ」
+    await sleep(1450, t);
+    duckMusic(true); // 剪斷之後，背景音樂收到很小聲
+    await sleep(2050, t);
   } catch {}
   closing = false;
+  duckMusic(false, 3);
   reset();
 }
 
