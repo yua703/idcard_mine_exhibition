@@ -45,6 +45,8 @@ body:not([data-phase="idle"]) #idleCount { display: none; }
 /* 候選人：橫的一列一位，只有剪影 */
 .cand { display: grid; align-content: center; gap: calc(var(--u) * .6); text-align: left; transition: opacity .3s, top .3s; }
 .cand .no { font-size: calc(var(--u) * 4.2); color: #ffd27a; letter-spacing: .12em; }
+/* 暱稱：跟「第幾位」同一行，太長就縮小一點、不換行 */
+.cand .nick { margin-left: calc(var(--u) * 2.4); font-size: calc(var(--u) * 3.4); letter-spacing: .02em; color: #fff3d6; white-space: nowrap; }
 .cand .intro { font-size: calc(var(--u) * 3); color: #e0a8a0; line-height: 1.35; }
 .cand .poem { font-size: calc(var(--u) * 3.6); line-height: 1.45; color: #efe6cf; }
 .cand.rejected { opacity: .35; }

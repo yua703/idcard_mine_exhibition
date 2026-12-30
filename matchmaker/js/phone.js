@@ -361,7 +361,7 @@ function buildCands() {
     const b = document.createElement("button");
     b.className = "cand";
     b.disabled = c.rejected;
-    b.innerHTML = `<canvas width="36" height="38"></canvas><div><b>第${["一", "二", "三"][i]}位${c.rejected ? "（沒緣分）" : ""}</b><small>${c.intro}</small><p>${c.poem}</p></div>`;
+    b.innerHTML = `<canvas width="36" height="38"></canvas><div><b>第${["一", "二", "三"][i]}位${c.rejected ? "（沒緣分）" : ""}</b><em class="nick">${c.nick ?? ""}</em><small>${c.intro}</small><p>${c.poem}</p></div>`;
     art.drawSilhouette(new Pen(b.querySelector("canvas").getContext("2d")), 0, 0, 0);
     b.addEventListener("click", () => !S.busy && act("choose", { i }));
     list.appendChild(b);

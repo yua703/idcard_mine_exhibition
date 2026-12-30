@@ -94,7 +94,7 @@ function publicState() {
     question: S.question,
     answered: S.answered,
     wish: S.wish,
-    cands: S.cands.map((c, i) => ({ n: i + 1, poem: c.d.poem, intro: CAND_INTRO[c.kind] ?? CAND_INTRO.other, rejected: !!c.rejected })),
+    cands: S.cands.map((c, i) => ({ n: i + 1, nick: c.d.nick ?? "", poem: c.d.poem, intro: CAND_INTRO[c.kind] ?? CAND_INTRO.other, rejected: !!c.rejected })),
     chosen: S.chosen,
     advice: S.advice,
     res: S.res,
@@ -607,6 +607,7 @@ function renderUI() {
     const el = $("cand" + i);
     if (!el) return;
     el.querySelector(".poem").textContent = c.d.poem;
+    el.querySelector(".nick").textContent = c.d.nick ?? "";
     el.querySelector(".intro").textContent = CAND_INTRO[c.kind] ?? CAND_INTRO.other;
     el.classList.toggle("rejected", !!c.rejected);
     el.classList.toggle("chosen", i === S.chosen);
