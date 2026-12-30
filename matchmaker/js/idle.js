@@ -1,0 +1,182 @@
+/**
+ * 等待畫面（掃 QR code 之前）：一大群灰色的人，中間三個黑影是我們三位組員。
+ *
+ *   - 每配對成功一次，人群裡就有一個灰色的人，頭上連一條紅線到那位組員身上。
+ *     （紀錄存在這台電視的瀏覽器裡，展覽期間會越連越多。Shift + R 清掉重來。）
+ *   - 三位組員輪流亮起來：輪到的人變紅色、他的紅線一條一條出現；另外兩位暗下去、紅線收起來。
+ *   - 偶爾人群裡兩個路人之間也會連起一條紅線，豐富畫面。
+ *
+ * 素材：images/idle/bg.png（人群）、team0～2.png（三位組員沒被擋住的範圍）、idle.json（人頭和組員的位置）
+ * 這些是用 art-source/人群/crowd_idle.py 產生的。
+ */
+import { Pen } from "./pixel.js";
+
+const KEY = "g18.matches";
+const TURN = 7; // 每位組員亮幾秒
+const IDS = ["A", "B", "C"]; // 對應 data.js DESIGNERS 的 id，左到右
+const RED = "#e0261c", RED_D = "#6a0c10", RED_L = "#ff6a5a";
+
+let ready = false, bg = null, info = null;
+const team = []; // { red, dark }：每位組員上好色的圖
+const load = (src) => new Promise((res) => {
+  const im = new Image();
+  im.onload = () => res(im);
+  im.src = src;
+});
+function tint(im, color) {
+  const c = document.createElement("canvas");
+  c.width = im.width;
+  c.height = im.height;
+  const g = c.getContext("2d");
+  g.drawImage(im, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+if (typeof Image !== "undefined") {
+  (async () => {
+    [bg, info] = await Promise.all([load("images/idle/bg.png"), fetch("images/idle/idle.json").then((r) => r.json())]);
+    const ims = await Promise.all([0, 1, 2].map((k) => load(`images/idle/team${k}.png`)));
+    for (const im of ims) {
+      // 紅色的身體加一點點質感：先塗紅，再疊一層暗紅的雜點
+      const red = tint(im, RED);
+      const g = red.getContext("2d");
+      g.globalCompositeOperation = "source-atop";
+      for (let i = 0; i < 260; i += 1) {
+        g.fillStyle = Math.random() < 0.5 ? "#b81a14" : "#ff3a2a";
+        g.fillRect(Math.floor(Math.random() * im.width), Math.floor(Math.random() * im.height), 1, 1);
+      }
+      team.push({ red, dark: tint(im, "#000000") });
+    }
+    ready = true;
+  })();
+}
+
+// ───────── 配對紀錄 ─────────
+function loadMatches() {
+  try {
+    const m = JSON.parse(localStorage.getItem(KEY) || "{}");
+    return { A: m.A ?? [], B: m.B ?? [], C: m.C ?? [] };
+  } catch {
+    return { A: [], B: [], C: [] };
+  }
+}
+let matches = loadMatches();
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(matches));
+  } catch {}
+}
+
+/** 有人跟組員配對成功：在人群裡挑一個還沒被連過的灰色的人，連一條紅線到這位組員。 */
+export function recordMatch(designerId) {
+  if (!IDS.includes(designerId)) return;
+  const n = info?.heads.length ?? 60;
+  const used = new Set([...matches.A, ...matches.B, ...matches.C]);
+  const free = [...Array(n).keys()].filter((i) => !used.has(i) && !nearQR(i));
+  const pool = free.length ? free : [...Array(n).keys()];
+  matches[designerId].push(pool[Math.floor(Math.random() * pool.length)]);
+  save();
+}
+export function clearMatches() {
+  matches = { A: [], B: [], C: [] };
+  save();
+}
+export const matchCount = (id) => matches[id]?.length ?? 0;
+
+// QR code 擋住的地方（中間偏下），那裡的人頭不拿來連線
+const QR_BOX = { x: 96, y: 80, w: 64, h: 64 };
+function nearQR(i) {
+  const h = info?.heads[i];
+  return h && h.x > QR_BOX.x - 4 && h.x < QR_BOX.x + QR_BOX.w + 4 && h.y > QR_BOX.y - 6;
+}
+
+// ───────── 紅線 ─────────
+/** 從 a 拉到 b 的紅線（往上拱起來），只畫出前面 frac 的長度。 */
+function string(p, ax, ay, bx, by, t, frac = 1, alpha = 1) {
+  if (frac <= 0) return;
+  const g = p.g;
+  const lift = 5 + Math.abs(bx - ax) * 0.1;
+  const cx = (ax + bx) / 2, cy = Math.max(2, Math.min(ay, by) - lift); // 不要拱出畫面上緣
+  const n = Math.max(8, Math.round(Math.hypot(bx - ax, by - ay) / 3));
+  const pts = [];
+  for (let i = 0; i <= n * frac; i += 1) {
+    const u = i / n, v = 1 - u;
+    const sway = Math.sin(t * 1.4 + u * 5 + ax * 0.1) * Math.sin(u * Math.PI) * 1.2;
+    pts.push([v * v * ax + 2 * v * u * cx + u * u * bx, v * v * ay + 2 * v * u * cy + u * u * by + sway]);
+  }
+  g.globalAlpha = alpha;
+  for (let i = 1; i < pts.length; i += 1) p.line(pts[i - 1][0], pts[i - 1][1] + 1, pts[i][0], pts[i][1] + 1, RED_D);
+  for (let i = 1; i < pts.length; i += 1) p.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], RED);
+  // 一顆光點沿著紅線跑
+  if (frac >= 1 && pts.length > 2) {
+    const k = Math.floor(((t * 0.5 + ax * 0.01) % 1) * pts.length);
+    p.px(pts[k][0], pts[k][1], RED_L);
+  }
+  g.globalAlpha = 1;
+}
+
+// 偶爾兩個路人連在一起
+let pair = null, nextPair = 4;
+function pickPair(t) {
+  const H = info.heads;
+  for (let tries = 0; tries < 30; tries += 1) {
+    const a = Math.floor(Math.random() * H.length), b = Math.floor(Math.random() * H.length);
+    const d = Math.abs(H[a].x - H[b].x);
+    if (a !== b && d > 18 && d < 70 && Math.abs(H[a].row - H[b].row) <= 1 && !nearQR(a) && !nearQR(b)) return { a, b, t0: t };
+  }
+  return null;
+}
+
+/** 畫一幀等待畫面。回傳現在亮起來的組員（0～2）和他的紅線數，給 HTML 顯示用。 */
+export function drawIdle(g, t) {
+  const p = new Pen(g);
+  if (!ready) {
+    p.rect(0, 0, 256, 144, "#2c2c2e");
+    return null;
+  }
+  g.drawImage(bg, 0, 0);
+  const turn = Math.floor(t / TURN) % 3;
+  const u = t % TURN;
+  const on = Math.min(1, u / 0.6) * Math.min(1, (TURN - u) / 0.6); // 淡入、淡出
+  // 沒輪到的兩位暗下去
+  for (let k = 0; k < 3; k += 1) {
+    if (k === turn) continue;
+    g.globalAlpha = 0.55 * on;
+    g.drawImage(team[k].dark, 0, 0);
+  }
+  // 輪到的那位亮紅色，輕輕呼吸
+  g.globalAlpha = on * (0.88 + 0.12 * Math.sin(t * 2.2));
+  g.drawImage(team[turn].red, 0, 0);
+  g.globalAlpha = 1;
+  // 他的紅線：一條一條長出來
+  const me = info.team[turn];
+  const tx = me.x, ty = me.top;
+  const list = matches[IDS[turn]];
+  list.forEach((hi, i) => {
+    const h = info.heads[hi];
+    if (!h) return;
+    const frac = Math.max(0, Math.min(1, (u - 0.5 - i * 0.18) / 0.5));
+    string(p, h.x, h.y, tx, ty, t, frac, on);
+    if (frac >= 1) {
+      // 灰色的人頭頂上一個小結
+      g.globalAlpha = on;
+      p.rect(h.x - 1, h.y - 1, 3, 1, RED);
+      g.globalAlpha = 1;
+    }
+  });
+  // 路人之間的紅線
+  if (!pair && t > nextPair) {
+    pair = pickPair(t);
+    nextPair = t + 9 + Math.random() * 8;
+  }
+  if (pair) {
+    const e = t - pair.t0;
+    const A = info.heads[pair.a], B = info.heads[pair.b];
+    const fade = e < 3.2 ? 1 : Math.max(0, 1 - (e - 3.2) / 0.8);
+    string(p, A.x, A.y, B.x, B.y, t, Math.min(1, e / 0.8), fade * 0.9);
+    if (e > 4) pair = null;
+  }
+  return { turn, count: list.length, x: tx, y: ty, on };
+}

@@ -11,13 +11,14 @@
   <div id="wrap">
     <canvas id="stage" width="256" height="144"></canvas>
     <div id="ui">
-      <!-- 等待中：左邊 QR code（右邊先空著） -->
-      <section id="idle" data-box="7,14,73,116">
+      <!-- 等待中：QR code 在畫面中間偏下 -->
+      <section id="idle" data-box="98,82,60,60">
         <div id="qr"></div>
-        <p class="qr-tip">掃描 QR code<br>讓媒婆幫你找到<br>命中注定的設計師</p>
+        <p class="qr-tip">掃描，讓媒婆看看你的心</p>
         <p class="bgm-hint">♪ 點一下畫面開啟音樂</p>
         <p class="room">房號 <b id="roomCode"></b>　<a id="phoneLink" target="_blank" rel="noopener">手機網址</a></p>
       </section>
+      <p id="idleCount"></p>
 
       <section id="cardFront" data-box="12,8,136,128" hidden>
         <p class="star" id="cardStar"></p>

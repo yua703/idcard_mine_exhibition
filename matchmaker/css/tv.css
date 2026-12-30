@@ -9,21 +9,25 @@ body.cutscene #wrap { box-shadow: calc(-1 * var(--ww)) 0 0 0 #0b1430, var(--ww) 
 #ui { position: absolute; inset: 0; }
 #ui [data-box] { position: absolute; }
 
-/* 等待中：QR */
+/* 等待中：QR（中間偏下，像一張垂下來的籤紙） */
 #idle {
-  display: grid; justify-items: center; align-content: center; gap: calc(var(--u) * 3);
+  display: grid; justify-items: center; align-content: center; gap: calc(var(--u) * 1.2);
   background: #efe6cf; color: #2a1a24;
-  border: var(--u) solid #c9a24a; outline: var(--u) solid #651a1d;
-  padding: calc(var(--u) * 4);
+  border: calc(var(--u) * .8) solid #8c1d2c; outline: calc(var(--u) * .5) solid #c9a24a;
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 2);
+  box-shadow: 0 0 0 calc(var(--u) * 1.6) #1a1a1c88;
   transition: opacity .4s;
 }
 body:not([data-phase="idle"]) #idle { opacity: 0; pointer-events: none; }
-#qr { width: calc(var(--u) * 56); height: calc(var(--u) * 56); }
+#qr { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
 #qr svg { width: 100%; height: 100%; display: block; }
-.qr-tip { text-align: center; font-weight: 800; font-size: calc(var(--u) * 4.4); line-height: 1.4; }
-.room { font-size: calc(var(--u) * 2.8); color: #7d6226; }
+.qr-tip { text-align: center; font-weight: 800; font-size: calc(var(--u) * 3.1); line-height: 1.3; letter-spacing: .05em; }
+.room { font-size: calc(var(--u) * 2); color: #7d6226; }
 .room b { letter-spacing: .15em; color: #2a1a24; }
 .room a { color: #9e2a2b; }
+/* 亮起來的組員頭上：已經牽起幾條紅線 */
+#idleCount { position: absolute; width: calc(var(--u) * 60); margin: 0; text-align: center; font-size: calc(var(--u) * 3.2); font-weight: 800; color: #ff8a7a; text-shadow: 0 calc(var(--u) * .4) 0 #000; letter-spacing: .1em; transition: opacity .2s; pointer-events: none; }
+body:not([data-phase="idle"]) #idleCount { display: none; }
 
 /* 牌面（卦） */
 #cardFront {

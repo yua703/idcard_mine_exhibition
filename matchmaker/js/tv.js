@@ -4,6 +4,7 @@
  * 隱藏按鍵（給工作人員）：
  *   空白鍵（或 Enter）：播全螢幕剪紅線動畫，然後回到 QR code，換下一位觀眾
  *   D：顯示／隱藏除錯資訊　F：全螢幕　M：背景音樂靜音／取消
+ *   Shift + R：清掉等待畫面上所有的紅線（配對紀錄）
  *   （背景音樂在第一次點畫面或按鍵時開始，瀏覽器規定的）
  *
  * 測試用快捷鍵（不用手機也能看每一幕）：
@@ -18,6 +19,7 @@ import * as art from "./art.js";
 import { drawSoul, drawToken, soulAnchor, soulWrist } from "./soul.js";
 import { drawScene, SCENE_W, SCENE_H } from "./scenes.js";
 import { drawMirrorScene, anchorAt } from "./mirror.js";
+import { drawIdle, recordMatch, clearMatches } from "./idle.js";
 import { canvas } from "./pixel.js";
 import { openLink, newRoom } from "./link.js";
 import { toggleMute, blip, playSfx, duckMusic } from "./bgm.js";
@@ -457,6 +459,7 @@ async function reveal(c, res) {
     phase: "reveal",
     match: { name: c.d.name, marks: c.d.marks, wish: c.d.wish, myWish: S.wish, star: CARD[S.wish].star, reasons: lines, same: c.same }
   });
+  recordMatch(c.d.id); // 等待畫面上多一條紅線
   await say(`是他了——${c.d.name}。`, 1200);
   for (const line of lines) await say(line, 1300);
   await say(`去吧。讓${c.d.name}親手替你剪下這條紅線。`, 400, { tap: false });
@@ -471,6 +474,10 @@ addEventListener("keydown", (e) => {
   } else if (e.key === "d" || e.key === "D") document.body.classList.toggle("debug");
   else if (e.key === "f" || e.key === "F") document.documentElement.requestFullscreen?.();
   else if (e.key === "m" || e.key === "M") toast(toggleMute() ? "音樂：靜音" : "音樂：開");
+  else if (e.key === "R" && e.shiftKey) {
+    clearMatches();
+    toast("紅線紀錄清掉了");
+  }
   else if (e.key === "n" || e.key === "N") {
     if (!closing && !jumping) fakeStep() || toast("媒婆說話中，等一下再按");
   } else if (JUMP[e.key]) jumpTo(JUMP[e.key]);
@@ -745,6 +752,20 @@ function frame(now) {
   document.body.classList.toggle("tl", !!anim.tl && !anim.tl.out && lay.dim > 0.4);
   document.querySelectorAll("#tl b").forEach((b, i) => (b.style.color = i === S.node ? "#ff7a84" : i < S.node ? "#ffd27a" : "#6a5a50"));
 
+  // 等待畫面：人群、三位組員輪流亮起、紅線
+  if (S.phase === "idle" && !anim.cutScene) {
+    const r = drawIdle(g, t);
+    const el = $("idleCount");
+    if (r) {
+      el.textContent = r.count ? `已牽起 ${r.count} 條紅線` : "還在等第一條紅線";
+      el.style.left = `calc(var(--u) * ${r.x - 30})`;
+      el.style.top = `calc(var(--u) * ${r.y - 9})`;
+      el.style.opacity = r.on;
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
+
   // 全螢幕剪紅線
   if (anim.cutScene) {
     art.drawCutScene(pen, (now - anim.cutScene) / 1000, t);
@@ -922,11 +943,6 @@ function fit() {
   wrap.style.height = Math.floor(art.H * s) + "px";
   document.documentElement.style.setProperty("--u", s + "px");
   document.documentElement.style.setProperty("--ww", Math.floor(art.W * s) + "px");
-  // 視窗不是 16:9 時兩邊會有黑邊：QR 卡放在「看得到的左半邊」正中間
-  const off = (innerWidth - art.W * s) / 2 / s;
-  const box = $("idle");
-  const w = 73, left = (Math.round(art.W * IDLE_SPLIT) - off - w) / 2;
-  box.style.left = `calc(var(--u) * ${left})`;
 }
 addEventListener("resize", fit);
 fit();
