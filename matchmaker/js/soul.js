@@ -36,6 +36,18 @@ const INNER = ["seed", "feather", "umbrella"], OUTER = ["knife", "chain", "mirro
 const BODY = "#0a0610", RIM = "#8a2ab0";
 const WHITE = [255, 246, 236], INK = [10, 6, 16], YEL = [255, 216, 74], RED = [255, 59, 30];
 
+// 刀的尖刺：[角度（0＝右，往下為正）, 長度（R 的倍數）, 寬度（弧度）]
+const D = Math.PI / 180;
+const SPIKES = [
+  [-62 * D, 1.45, 0.2], // 右上，最長
+  [27 * D, 1.25, 0.22], // 右下，很長
+  [-157 * D, 0.85, 0.24], // 左
+  [157 * D, 0.8, 0.24], // 左下
+  [-114 * D, 0.75, 0.2], // 左上
+  [-20 * D, 0.7, 0.2], // 右
+  [117 * D, 0.6, 0.22], // 下
+  [72 * D, 0.3, 0.18] // 下方的小缺角
+];
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const palRGB = Object.fromEntries(Object.entries(PAL).map(([k, v]) => [k, v.map(hex)]));
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -88,11 +100,12 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
   if (L.outer === "chain") speed *= 0.6;
   const frozen = u >= 0 && u < 0.35; // 打中那一下：頭頓住
   const tt = (frozen ? hitAt : t) * speed;
-  const amp = [1, 0.7, 0.35, 0.3][n];
+  let amp = [1, 0.7, 0.35, 0.3][n];
   const knifeG = L.outer === "knife" ? (anim("knife") ? clamp((u - 0.6) / 0.4) : 1) : 0;
   const chainG = L.outer === "chain" ? (anim("chain") ? clamp((u - 0.3) / 0.8) : 1) : 0;
   const cracked = L.outer === "mirror" && !(anim("mirror") && u < 0.55);
-  const k = 1 - 0.2 * knifeG;
+  const k = 1 - 0.28 * knifeG;
+  amp *= 1 - 0.7 * knifeG; // 刀：形狀變硬，幾乎不再晃
   const bandY = -0.12 * R; // 鎖鏈勒住頭的高度
   // 顏色：第一段選完換成那一組；剛選的時候從中間往外換過去
   const oldPal = palRGB.base;
@@ -108,8 +121,12 @@ export function drawSoul(g, cx, by, t, marks = [], { s = 1, hitAt = -99 } = {}) 
       r += R * 0.3 * up ** 2 * (0.55 + 0.45 * Math.sin(t * 4.5 + ang * 6)) * (n < 2 ? 1 : 0.5);
     }
     if (knifeG) {
-      // 三根尖刺：一根往上，兩根往兩側斜上
-      for (const a0 of [-Math.PI / 2, -Math.PI / 2 - 1.05, -Math.PI / 2 + 1.05]) r += R * 0.72 * knifeG * Math.max(0, Math.cos(ang - a0)) ** 60;
+      // 像爆裂的星星：長短不一、方向不對稱的尖刺，兩根特別長（右上、右下）
+      for (const [a0, len, w] of SPIKES) {
+        let da = Math.abs(ang - a0);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        r += R * len * knifeG * Math.max(0, 1 - da / w);
+      }
     }
     if (chainG) {
       r *= 1 + 0.07 * chainG;
