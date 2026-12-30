@@ -126,14 +126,18 @@ function nearQR(i) {
 function string(p, ax, ay, bx, by, t, frac = 1, alpha = 1) {
   if (frac <= 0) return;
   const g = p.g;
-  const lift = 5 + Math.abs(bx - ax) * 0.1;
-  const cx = (ax + bx) / 2, cy = Math.max(2, Math.min(ay, by) - lift); // 不要拱出畫面上緣
-  const n = Math.max(8, Math.round(Math.hypot(bx - ax, by - ay) / 3));
+  // 圓圓的拱形：兩個控制點都拉到上面，比拋物線更像一道彎彎的弧
+  const lift = 12 + Math.abs(bx - ax) * 0.3;
+  const top = Math.max(3, Math.min(ay, by) - lift); // 不要拱出畫面上緣
+  const c1x = ax + (bx - ax) * 0.08, c2x = bx - (bx - ax) * 0.08;
+  const n = Math.max(12, Math.round((Math.abs(bx - ax) + (Math.min(ay, by) - top) * 2) / 2.5));
   const pts = [];
   for (let i = 0; i <= n * frac; i += 1) {
     const u = i / n, v = 1 - u;
     const sway = Math.sin(t * 1.4 + u * 5 + ax * 0.1) * Math.sin(u * Math.PI) * 1.2;
-    pts.push([v * v * ax + 2 * v * u * cx + u * u * bx, v * v * ay + 2 * v * u * cy + u * u * by + sway]);
+    const x = v ** 3 * ax + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u ** 3 * bx;
+    const y = v ** 3 * ay + 3 * v * v * u * top + 3 * v * u * u * top + u ** 3 * by + sway;
+    pts.push([x, y]);
   }
   g.globalAlpha = alpha;
   for (let i = 1; i < pts.length; i += 1) p.line(pts[i - 1][0], pts[i - 1][1] + 1, pts[i][0], pts[i][1] + 1, RED_D);
