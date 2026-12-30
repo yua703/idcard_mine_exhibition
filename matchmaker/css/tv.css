@@ -29,7 +29,7 @@ body:not([data-phase="idle"]) #idle { opacity: 0; pointer-events: none; }
 #idleCount { position: absolute; width: calc(var(--u) * 60); margin: 0; text-align: center; font-size: calc(var(--u) * 3.2); font-weight: 800; color: #ff8a7a; text-shadow: 0 calc(var(--u) * .4) 0 #000; letter-spacing: .1em; transition: opacity .2s; pointer-events: none; }
 body:not([data-phase="idle"]) #idleCount { display: none; }
 
-/* 牌面（卦） */
+/* 牌面（雷諾曼牌） */
 #cardFront {
   display: grid; grid-template-rows: calc(var(--u) * 13) calc(var(--u) * 22) repeat(5, auto); gap: var(--u);
   padding: calc(var(--u) * 1.5) calc(var(--u) * 7) calc(var(--u) * 4); color: #2a1646; text-align: center;
@@ -107,3 +107,20 @@ body.waittap #line::after { content: "▼"; position: absolute; right: calc(var(
 /* 還沒開音樂時的小提示 */
 .bgm-hint { font-size: calc(var(--u) * 2.8); color: #9e2a2b; animation: tvblink 1.6s infinite; }
 body.bgm-on .bgm-hint { display: none; }
+
+/* 準不準的三個回答（電視上先出現，問完往下滑到手機） */
+#askDim { background: #05030a; opacity: 0; transition: opacity .5s; pointer-events: none; }
+body[data-ask="tv"] #askDim { opacity: .62; }
+#askOpts { display: grid; gap: calc(var(--u) * 3); align-content: start; pointer-events: none; }
+#askOpts b {
+  display: grid; place-items: center; height: calc(var(--u) * 17);
+  background: #efe6cf; color: #2a1646; font-size: calc(var(--u) * 5.2); font-weight: 900; letter-spacing: .2em;
+  border: calc(var(--u) * .8) solid #8c1d2c; outline: calc(var(--u) * .5) solid #c9a24a;
+  opacity: 0; transform: translateY(calc(var(--u) * -80));
+}
+body[data-ask="tv"] #askOpts b { opacity: 1; transform: none; transition: transform .55s cubic-bezier(.2,.8,.3,1), opacity .3s; }
+body[data-ask="tv"] #askOpts b:nth-child(2) { transition-delay: .12s; }
+body[data-ask="tv"] #askOpts b:nth-child(3) { transition-delay: .24s; }
+body[data-ask="out"] #askOpts b { opacity: 0; transform: translateY(calc(var(--u) * 110)); transition: transform .55s cubic-bezier(.6,0,.9,.4), opacity .55s; }
+body[data-ask="out"] #askOpts b:nth-child(2) { transition-delay: .06s; }
+body[data-ask="out"] #askOpts b:nth-child(3) { transition-delay: .12s; }

@@ -677,6 +677,118 @@ export function drawTrigram(p, cx, y, lines, color = "#2a1646") {
   });
 }
 
+/**
+ * 雷諾曼牌的牌面圖（中心在 cx, cy，大約 26×22）。
+ * icon：stars 星星、book 書、rider 騎士、dog 狗、ship 船、anchor 錨
+ */
+export function drawLenormand(p, cx, cy, icon, ink = "#2a1646", gold = "#c9952a") {
+  cx = Math.round(cx);
+  cy = Math.round(cy);
+  const r = (x, y, w, h, c = ink) => p.rect(cx + x, cy + y, w, h, c);
+  switch (icon) {
+    case "stars": {
+      // 一顆大的八角星＋兩顆小星
+      for (let i = -8; i <= 8; i += 1) {
+        r(i, -Math.round(Math.abs(i) * 0), 1, 1, ink);
+      }
+      r(-9, 0, 19, 1);
+      r(0, -9, 1, 19);
+      for (let i = -5; i <= 5; i += 1) {
+        r(i, i, 1, 1);
+        r(i, -i, 1, 1);
+      }
+      p.disc(cx, cy, 3, ink);
+      p.disc(cx, cy, 1, gold);
+      for (const [x, y] of [[-10, -8], [9, 7]]) {
+        r(x - 2, y, 5, 1, gold);
+        r(x, y - 2, 1, 5, gold);
+      }
+      break;
+    }
+    case "book": {
+      // 打開的書
+      for (let i = 0; i < 11; i += 1) {
+        const dy = Math.round(i * 0.25);
+        r(-11 + i, -6 + dy, 1, 14 - dy, i === 0 ? ink : "#efe6cf");
+        r(-11 + i, -6 + dy, 1, 1);
+        r(-11 + i, 8, 1, 1);
+        r(1 + i, -6 + Math.round((10 - i) * 0.25), 1, 14 - Math.round((10 - i) * 0.25), i === 10 ? ink : "#efe6cf");
+        r(1 + i, -6 + Math.round((10 - i) * 0.25), 1, 1);
+        r(1 + i, 8, 1, 1);
+      }
+      r(0, -4, 1, 13);
+      for (let k = 0; k < 4; k += 1) {
+        r(-8, -2 + k * 3, 6, 1, "#9a8a7a");
+        r(3, -2 + k * 3, 6, 1, "#9a8a7a");
+      }
+      r(-1, 9, 3, 3, gold);
+      break;
+    }
+    case "rider": {
+      // 馬（側面）＋騎士
+      r(-8, -1, 14, 6); // 馬身
+      r(5, -5, 3, 6); // 脖子
+      r(6, -7, 5, 3); // 頭
+      r(10, -6, 2, 2);
+      r(6, -9, 1, 2); // 耳朵
+      r(-10, -1, 2, 1);
+      r(-11, 0, 2, 4); // 尾巴
+      for (const x of [-7, -4, 2, 5]) r(x, 5, 1, 5); // 腳
+      r(-3, -7, 3, 6, "#8c1d2c"); // 騎士
+      r(-2, -10, 2, 3, "#8c1d2c");
+      r(-4, -1, 2, 3, "#8c1d2c");
+      r(-1, -12, 1, 2, gold);
+      break;
+    }
+    case "dog": {
+      // 坐著的狗，側面
+      r(-4, -2, 8, 10); // 身體
+      r(2, -8, 6, 6); // 頭
+      r(7, -6, 3, 3); // 鼻子
+      r(2, -10, 2, 3); // 耳朵
+      r(-6, 4, 3, 4);
+      r(-8, 2, 2, 3); // 尾巴
+      r(-4, 8, 3, 2);
+      r(2, 8, 3, 2); // 腳
+      r(5, -7, 1, 1, gold); // 眼睛
+      r(2, -2, 5, 1, "#8c1d2c"); // 項圈
+      r(4, -1, 1, 2, gold);
+      break;
+    }
+    case "ship": {
+      // 帆船＋浪
+      r(0, -11, 1, 15); // 桅杆
+      for (let i = 0; i < 10; i += 1) r(1, -10 + i, Math.round(i * 0.8) + 1, 1, "#efe6cf");
+      for (let i = 0; i < 10; i += 1) r(1, -10 + i, 1, 1);
+      r(1, -1, 9, 1);
+      for (let i = 0; i < 7; i += 1) r(-1 - Math.round(i * 0.7), -8 + i, Math.round(i * 0.7) + 1, 1, "#efe6cf");
+      r(-10, 4, 21, 2);
+      r(-8, 6, 17, 2);
+      r(-1, -12, 3, 1, "#8c1d2c");
+      for (let x = -12; x <= 12; x += 4) {
+        r(x, 10, 3, 1, "#3a6a9a");
+        r(x + 1, 9, 1, 1, "#3a6a9a");
+      }
+      break;
+    }
+    case "anchor": {
+      p.ring(cx, cy - 9, 2, ink);
+      r(0, -7, 1, 17); // 柄
+      r(-5, -5, 11, 2); // 橫桿
+      for (let i = 0; i < 7; i += 1) {
+        r(-7 + Math.round(i * 0.6), 4 + Math.round(Math.sqrt(i) * 2.2), 2, 1);
+        r(6 - Math.round(i * 0.6), 4 + Math.round(Math.sqrt(i) * 2.2), 2, 1);
+      }
+      r(-8, 2, 2, 3);
+      r(7, 2, 2, 3);
+      r(-1, 10, 3, 1);
+      r(-6, -5, 1, 2, gold);
+      r(6, -5, 1, 2, gold);
+      break;
+    }
+  }
+}
+
 /** 候選人的剪影：三位長得一模一樣，看不出是誰。 */
 export function drawSilhouette(p, x, y, t = 0, { mark = true } = {}) {
   const cx = x + 18;

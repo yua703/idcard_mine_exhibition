@@ -47,6 +47,7 @@ function setView(v) {
 function render() {
   let v = VIEW[S.phase] ?? "wait";
   if (v === "memory" && S.memStage !== "choose") v = "wait";
+  if (v === "confirm" && S.askStage !== "choose") v = "wait"; // 回答先出現在電視上，問完才滑到手機
   if (v === "prelude") {
     startPrelude();
     if (pre.praying) v = "pray";
@@ -60,7 +61,7 @@ function render() {
     $("waitTitle").textContent = S.phase === "memory" ? (S.memStage === "effect" ? "媒婆收下了……" : "抬頭看電視") : S.phase === "read" ? "媒婆正在看你的心……" : S.phase === "opening" ? "布幕拉開了……" : S.phase === "intro" ? "媒婆在看你" : "請看電視";
     $("waitText").textContent = "注意聽媒婆說話";
   }
-  const key = S.phase + "|" + S.memStage + "|" + S.question + "|" + S.node + "|" + S.cardRejected?.join() + "|" + S.cands?.map((c) => c.rejected).join() + "|" + !!S.match;
+  const key = S.phase + "|" + S.memStage + "|" + S.askStage + "|" + S.question + "|" + S.node + "|" + S.cardRejected?.join() + "|" + S.cands?.map((c) => c.rejected).join() + "|" + !!S.match;
   if (key !== lastKey) {
     lastKey = key;
     if (v === "memory") buildScenes();
@@ -70,7 +71,7 @@ function render() {
     if (v === "advice") $("adviceTitle").textContent = `媒婆說第${["一", "二", "三"][S.advice.to]}位跟你更合。你還要選第${["一", "二", "三"][S.advice.from]}位嗎？`;
     if (v === "reveal" && S.match) buildResult();
   }
-  if (v === "shuffle") $("shuffleBar").style.width = Math.round(S.shuffle * 100) + "%";
+  if (v === "shuffle") $("shuffleBar2").style.width = Math.round(S.shuffle * 100) + "%";
   if (v === "throwing") {
     $("throwTitle").textContent = S.resText ? (S.resText === "聖筊" ? "聖筊！成了！" : S.resText) : "神明正在決定……";
   }
@@ -242,7 +243,15 @@ function dragUp(el, done) {
   el.addEventListener("pointercancel", end);
 }
 
-// ───────── 手機動作：拜拜時算穩不穩、擲筊時偵測往上甩 ─────────
+// ───────── 手機動作：拜拜時算穩不穩、洗牌時搖、擲筊時偵測往上甩 ─────────
+let shakeAcc = 0;
+setInterval(() => {
+  if (shakeAcc > 0 && S?.phase === "shuffle") {
+    act("shuffle", { d: Math.round(shakeAcc) });
+    navigator.vibrate?.(12);
+  }
+  shakeAcc = 0;
+}, 150);
 addEventListener("devicemotion", (e) => {
   if (!S) return;
   const a = e.acceleration;
@@ -253,6 +262,16 @@ addEventListener("devicemotion", (e) => {
   pray.lastSensor = Date.now();
   // 往上甩：一下很大的加速度
   if (S.phase === "throw" && ((lin != null && lin > 16) || all > 26)) fire("throw");
+  // 洗牌：搖手機（越用力洗得越快）
+  if (S.phase === "shuffle") {
+    const m = lin != null ? lin : Math.max(0, all - 9.8);
+    if (m > 3) {
+      shakeAcc += (m - 3) * 22;
+      $("shaker").classList.remove("shake");
+      void $("shaker").offsetWidth;
+      $("shaker").classList.add("shake");
+    }
+  }
 });
 
 let fired = "";
@@ -315,8 +334,9 @@ function buildCardFace() {
   const card = CARD[c.tag];
   const el = $("cardFace");
   el.style.setProperty("--tag", TAG_COLOR[c.tag]);
-  const gua = card.lines.map((on) => `<i class="${on ? "yang" : "yin"}"></i>`).join("");
-  el.innerHTML = `<b class="star">${card.star}</b><div class="gua">${gua}</div><small>你的運勢</small><p>${card.fortune}</p>`;
+  el.innerHTML = `<b class="star">${card.star}</b><canvas width="40" height="30"></canvas><small class="meaning">${card.meaning}</small><p>${card.fortune}</p>`;
+  const cv = el.querySelector("canvas");
+  art.drawLenormand(new Pen(cv.getContext("2d")), 20, 15, card.icon);
   $("askText").textContent = S.question || "";
   const box = $("answers");
   box.innerHTML = "";

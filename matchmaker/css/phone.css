@@ -170,3 +170,16 @@ body[data-view="prelude"] .top, body[data-view="pray"] .top { display: none; }
 body.tap-next #tapNext { display: flex; }
 body.tap-next #busy { display: none; }
 #tapNext span { display: block; text-align: center; color: #f4ecdc; font-size: 15px; letter-spacing: .3em; padding-left: .3em; text-shadow: 0 2px 0 #000; animation: blink 1.4s steps(2) infinite; }
+
+/* 搖手機洗牌 */
+.shaker { width: 120px; height: 150px; display: grid; place-items: center; font-size: 96px; color: #f2c230; background: #2a1646; border: 3px solid #f2c230; border-radius: 10px; box-shadow: 0 6px 0 #0006; }
+.shaker.shake { animation: shakeit .25s; }
+@keyframes shakeit { 25% { transform: rotate(-8deg) translateX(-6px); } 75% { transform: rotate(8deg) translateX(6px); } }
+.sub.small { font-size: 13px; opacity: .7; margin-top: 8px; }
+.pad.small { height: 90px; }
+/* 準不準的回答：從上面滑下來（接著電視上滑出去） */
+#answers button { animation: dropin .55s cubic-bezier(.2,.8,.3,1) backwards; }
+#answers button:nth-child(2) { animation-delay: .1s; }
+#answers button:nth-child(3) { animation-delay: .2s; }
+.card-face canvas { width: 104px; image-rendering: pixelated; display: block; margin: 4px auto; }
+.card-face .meaning { font-size: 13px; letter-spacing: .15em; color: #8a6a3a; }

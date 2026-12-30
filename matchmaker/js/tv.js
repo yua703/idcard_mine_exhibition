@@ -53,6 +53,7 @@ function fresh() {
     line: -1,
     node: 0,
     memStage: "",
+    askStage: "",
     marks: [],
     shuffle: 0,
     cards: [],
@@ -84,6 +85,7 @@ function publicState() {
     tap: !!S.tap,
     node: S.node,
     memStage: S.memStage,
+    askStage: S.askStage,
     marks: S.marks,
     shuffle: S.shuffle,
     cards: S.cards.map((c, i) => (i === S.cardIdx || S.cardRejected.includes(i) ? c : { hidden: true })),
@@ -248,7 +250,7 @@ function onMessage(msg) {
   else if (a === "memory" && S.phase === "memory" && S.memStage === "choose" && Number(msg.node) === S.node) run(() => place(Number(msg.opt)));
   else if (a === "shuffle" && S.phase === "shuffle") shuffle(msg.d);
   else if (a === "pick" && S.phase === "pick") run(() => pick(msg.i));
-  else if (a === "confirm" && S.phase === "confirm") run(() => confirm(Number(msg.k)));
+  else if (a === "confirm" && S.phase === "confirm" && S.askStage === "choose") run(() => confirm(Number(msg.k)));
   else if (a === "choose" && S.phase === "choose") run(() => choose(msg.i));
   else if (a === "advice" && S.phase === "advice") run(() => advice(msg.keep));
   else if (a === "throw" && S.phase === "throw") run(doThrow);
@@ -330,7 +332,7 @@ async function read() {
   Object.assign(lay, { curtainTo: 1, speed: 1 / 60 });
   await sleep(1300);
   set({ busy: false });
-  await say("面相看完了，接下來問問天意。用手在手機上攪一攪，把牌洗開。", 300, { tap: false });
+  await say("面相看完了，接下來讓雷諾曼的牌說說話。握緊手機，用力搖一搖，把牌洗開。", 300, { tap: false });
 }
 
 let shuffleDone = false;
@@ -347,10 +349,10 @@ function shuffle(d) {
 
 async function afterShuffle() {
   set({ busy: true });
-  await say("好，牌記住你了。", 800);
+  await say("好，三十六張牌都記住你了。", 800);
   set({ cards: dealCards(faceList()), cardIdx: -1, cardRejected: [], phase: "pick", busy: false });
   shuffleDone = false;
-  await say("憑感覺，抽一張。別想，手會比腦袋誠實。", 300, { tap: false });
+  await say("我替你攤開三張。憑感覺，抽一張。別想，手會比腦袋誠實。", 300, { tap: false });
 }
 
 async function pick(i) {
@@ -360,22 +362,26 @@ async function pick(i) {
   await sleep(800);
   const c = S.cards.at(i);
   const card = CARD[c.tag];
-  await say(`${card.star}……${card.fortune}`, 900);
+  await say(`第${num(card.no)}號牌，${card.name}。${card.meaning.replace(/・/g, "、")}。`, 900);
+  await say(card.fortune, 900);
   const q = card.ask[c.kind];
   if (S.cardRejected.length >= 2) {
     await say("只剩這一張了……牌不會騙人。" + q.replace(/？$/, "。"), 900);
     return acceptCard(0);
   }
-  set({ question: q });
-  await say(q, 200, { tap: false });
-  set({ phase: "confirm", busy: false });
+  // 跟人生小畫面一樣：畫面變暗、三個回答先出現在電視上，媒婆問完、點一下，回答才往下滑到手機
+  set({ phase: "confirm", question: q, askStage: "tv" });
+  await say(q, 600);
+  set({ askStage: "out" });
+  await sleep(650);
+  set({ askStage: "choose", busy: false });
 }
 
 /** 回答媒婆的問題：0 被說中了、1 有一點、2 完全不是（換一張）。 */
 async function confirm(k) {
   if (k === 0 || k === 1) return acceptCard(k);
   const rejected = [...S.cardRejected, S.cardIdx];
-  set({ busy: true, cardRejected: rejected, question: "" });
+  set({ busy: true, cardRejected: rejected, question: "", askStage: "" });
   await say("哦？那這張不屬於你。心比牌誠實，再抽一次。", 400);
   const left = [0, 1, 2].filter((x) => !rejected.includes(x));
   if (left.length === 1) {
@@ -388,7 +394,7 @@ async function confirm(k) {
 async function acceptCard(k) {
   const c = S.cards.at(S.cardIdx);
   const tag = c.tag;
-  set({ busy: true, wish: tag, answered: true, question: "" });
+  set({ busy: true, wish: tag, answered: true, question: "", askStage: "" });
   await say(k === 1 ? "有一點，就是很多了。" : "嗯，我就知道。", 700);
   await say(c.kind === "same" ? `你身上的${TRAIT_WORD[tag]}夠多了，你缺的，是一個懂這份${TRAIT_WORD[tag]}的人。` : `你命裡，缺一點${TRAIT_WORD[tag]}。`, 900);
   await say(`你的貴人，是${CARD[tag].need}。${CARD[tag].hope}`, 1200);
@@ -499,7 +505,8 @@ function fakeStep() {
   else if (ph === "memory") return false;
   else if (ph === "shuffle") fake("shuffle", { d: 400 });
   else if (ph === "pick") fake("pick", { i: [0, 1, 2].find((i) => !S.cardRejected.includes(i)) });
-  else if (ph === "confirm") fake("confirm", { k: 0 });
+  else if (ph === "confirm" && S.askStage === "choose") fake("confirm", { k: 0 });
+  else if (ph === "confirm") return false;
   else if (ph === "choose") fake("choose", { i: S.cands.findIndex((c) => !c.rejected) });
   else if (ph === "advice") fake("advice", { keep: true });
   else if (ph === "throw") fake("throw");
@@ -587,6 +594,9 @@ function renderUI() {
     $("cardFront").style.setProperty("--tag", TAG_COLOR[tag]);
     $("cardFront").classList.toggle("answered", !!S.answered);
   }
+
+  // 準不準的三個回答：先在電視上出現，問完才滑到手機
+  document.body.dataset.ask = S.phase === "confirm" ? S.askStage || "" : "";
 
   // 候選人
   const showCands = ["choose", "advice", "throw", "throwing"].includes(S.phase);
@@ -839,7 +849,7 @@ function frame(now) {
     if (S.cardIdx >= 0 && anim.flip && now - anim.flip.t0 > 500) {
       const tag = S.cards.at(S.cardIdx).tag;
       art.drawCardFront(pen, 12, 8, 136, 128, TAG_COLOR[tag]);
-      art.drawTrigram(pen, MID, 29, CARD[tag].lines);
+      art.drawLenormand(pen, MID, 34, CARD[tag].icon);
     }
   } else if (["choose", "advice", "throw", "throwing"].includes(ph)) {
     const focus = ph === "throw" || ph === "throwing";
