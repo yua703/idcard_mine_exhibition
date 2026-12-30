@@ -14,27 +14,33 @@
   </header>
 
   <main>
+    <!-- 掃碼後的導入：黑底白字 -->
+    <section class="view" data-for="prelude">
+      <p id="preText" class="pre"></p>
+      <button id="prayBtn" class="big pray" hidden>開始祈求</button>
+      <p id="preTap" class="tap">點一下畫面，繼續</p>
+    </section>
+
+    <!-- 拜拜：雙手合十，把手機夾在掌心 -->
+    <section class="view" data-for="pray">
+      <div class="ring" id="prayRing"><span>🙏</span></div>
+      <h1 id="prayTitle">雙手合十<br>把手機夾在掌心</h1>
+      <p class="sub" id="praySub">靜靜許一個願，等手機震動</p>
+      <button id="holdBtn" class="big ghost hold">感應不到？按住這裡</button>
+    </section>
+
     <!-- 等待／媒婆說話中 -->
     <section class="view" data-for="wait">
       <div class="orb"></div>
       <h1 id="waitTitle">連線中……</h1>
       <p id="waitText" class="sub">請看電視，媒婆正在看你</p>
-      <button id="startBtn" class="big" hidden>把心交出來</button>
-    </section>
+          </section>
 
-    <!-- 拼面相 -->
-    <section class="view" data-for="face">
-      <h1 id="faceTitle"></h1>
-      <p class="sub">選一片，<b>往上滑</b>送上電視。選了就不能丟。</p>
-      <div id="tiles" class="tiles"></div>
-      <div class="me"><canvas id="myFace" width="48" height="56"></canvas><span>你的心中面相</span></div>
-    </section>
-
-    <!-- 定型 -->
-    <section class="view" data-for="seal">
-      <div class="me big"><canvas id="sealFace" width="48" height="56"></canvas></div>
-      <h1>搖一搖手機，定型！</h1>
-      <button id="sealBtn" class="big ghost">搖不動？點這裡</button>
+    <!-- 人生小畫面：選一段最像你的，往上滑 -->
+    <section class="view" data-for="memory">
+      <p class="dots" id="memDots"></p>
+      <div id="scenes" class="scenes"></div>
+      <p class="sub">選一段最像你的，<b>往上滑</b>交給媒婆</p>
     </section>
 
     <!-- 洗牌 -->
@@ -77,8 +83,8 @@
     <!-- 擲筊 -->
     <section class="view" data-for="throw">
       <h1>擲筊</h1>
-      <p class="sub">一片是你，一片是他。<br><b>把手機往下甩</b>，或在下面往下滑。</p>
-      <div id="throwPad" class="pad throw"><span>↓ 往下滑擲出 ↓</span></div>
+      <p class="sub">一片是你，一片是他。<br>握緊手機，<b>往上一甩</b>，把筊擲出去。</p>
+      <div id="throwPad" class="pad throw"><span>↑ 甩不動？往上滑 ↑</span></div>
     </section>
 
     <section class="view" data-for="throwing">
@@ -92,7 +98,7 @@
       <h1 id="revealTitle"></h1>
       <img id="resultImg" class="result" alt="你的命定結果">
       <button id="saveBtn" class="big">存到手機</button>
-      <p class="sub">也可以長按圖片儲存。<br>把手伸給工作人員，剪下紅線，帶著它去找他。</p>
+      <p class="sub">也可以長按圖片儲存。<br>他會親手替你剪下紅線，<br>綁在你的手上。</p>
     </section>
 
     <section class="view" data-for="gone">

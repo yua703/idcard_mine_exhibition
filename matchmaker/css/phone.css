@@ -16,8 +16,9 @@ main { padding: 20px 16px calc(env(safe-area-inset-bottom) + 24px); }
 
 .view { display: none; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
 body[data-view="wait"] .view[data-for="wait"],
-body[data-view="face"] .view[data-for="face"],
-body[data-view="seal"] .view[data-for="seal"],
+body[data-view="prelude"] .view[data-for="prelude"],
+body[data-view="pray"] .view[data-for="pray"],
+body[data-view="memory"] .view[data-for="memory"],
 body[data-view="shuffle"] .view[data-for="shuffle"],
 body[data-view="pick"] .view[data-for="pick"],
 body[data-view="confirm"] .view[data-for="confirm"],
@@ -121,3 +122,35 @@ button { font: inherit; cursor: pointer; }
 }
 body.is-busy #busy { display: block; }
 body.is-busy main button, body.is-busy .pad { pointer-events: none; opacity: .6; }
+
+/* 導入：黑底白字 */
+body[data-view="prelude"], body[data-view="pray"] { background: #000; }
+body[data-view="prelude"] .top, body[data-view="pray"] .top { display: none; }
+.view[data-for="prelude"] { min-height: calc(100dvh - 60px); justify-content: center; gap: 40px; }
+.pre { color: #f4ecdc; white-space: pre-line; font-size: 21px; line-height: 2; letter-spacing: .12em; font-family: "Noto Serif TC", "Songti TC", serif; min-height: 6em; display: grid; place-items: center; }
+.pre.in { animation: fadein 1.2s; }
+.pre .red { color: #ff3b54; }
+@keyframes fadein { from { opacity: 0; transform: translateY(8px); } }
+.tap { color: #6a6070; font-size: 13px; letter-spacing: .2em; animation: blink 2s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+.big.pray { background: #8c1d2c; color: #ffe9a8; box-shadow: 0 4px 0 #4a0a14; }
+
+/* 拜拜 */
+.view[data-for="pray"] { min-height: calc(100dvh - 60px); justify-content: center; }
+.view[data-for="pray"] h1 { color: #f4ecdc; font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 500; letter-spacing: .15em; }
+.ring { --p: 0; width: 160px; height: 160px; border-radius: 50%; display: grid; place-items: center; font-size: 54px;
+  background: conic-gradient(#ff3b54 calc(var(--p) * 1turn), #2a2030 0); }
+.ring span { width: 140px; height: 140px; border-radius: 50%; background: #000; display: grid; place-items: center; }
+.ring.done { animation: pop .5s; background: #ff3b54; }
+.hold { margin-top: 20px; touch-action: none; }
+.hold.on { background: #2a2030; }
+@keyframes pop { 50% { transform: scale(1.12); } }
+
+/* 人生小畫面 */
+.dots { color: #ffe24a; letter-spacing: .6em; font-size: 18px; }
+.scenes { display: grid; gap: 12px; width: 100%; justify-items: center; }
+.scene { touch-action: none; width: min(100%, calc(24dvh * 72 / 44)); border: 3px solid #fff6e0; box-shadow: 0 4px 0 #0006; transition: transform .25s, opacity .3s; background: #000; }
+.scene canvas { display: block; width: 100%; image-rendering: pixelated; }
+.scene.drag { transition: none; border-color: #ffe24a; }
+.scene.gone { transform: translateY(-120vh) scale(.6) !important; }
+.scene.fade { opacity: .15; pointer-events: none; }

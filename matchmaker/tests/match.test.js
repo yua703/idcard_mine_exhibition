@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FRAGMENTS, PARTS, DESIGNERS, TAGS, CARD } from "../js/data.js";
+import { NODES, TOKENS, DESIGNERS, TAGS, CARD } from "../js/data.js";
 import { counts, dealCards, pickCandidates, throwBlocks, reasons, rejectLine } from "../js/match.js";
 
-// 所有可能的臉：每個部位 3 選 1 → 3^5 = 243 種。
+// 所有可能的選法：每個節點 3 選 1 → 3^3 = 27 種。
 function allFaces() {
-  const byPart = PARTS.map((p) => FRAGMENTS.filter((f) => f.part === p.id).map((f) => f.id));
+  const byPart = NODES.map((n) => n.opts.map((o) => o.token));
   let faces = [[]];
   for (const options of byPart) faces = faces.flatMap((f) => options.map((o) => [...f, o]));
   return faces;
@@ -16,18 +16,20 @@ function seeded(seed) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
-test("every part has three fragments with different tags", () => {
-  for (const p of PARTS) {
-    const list = FRAGMENTS.filter((f) => f.part === p.id);
-    assert.equal(list.length, 3, p.id);
-    assert.equal(new Set(list.map((f) => f.tag)).size, 3, p.id);
+test("every node has three scenes with different tags", () => {
+  for (const n of NODES) {
+    assert.equal(n.opts.length, 3, n.name);
+    assert.equal(new Set(n.opts.map((o) => TOKENS[o.token].tag)).size, 3, n.name);
+    for (const o of n.opts) assert.ok(o.line.length > 5, o.id);
   }
-  for (const f of FRAGMENTS) assert.ok(TAGS.includes(f.tag), f.id);
+  for (const k of Object.values(TOKENS)) assert.ok(TAGS.includes(k.tag), k.name);
 });
 
-test("designers have one fragment per part and a valid wish", () => {
+test("designers have three valid tokens and a valid wish", () => {
+  assert.equal(DESIGNERS.length, 3);
   for (const d of DESIGNERS) {
-    assert.deepEqual(d.face.map((id) => FRAGMENTS.find((f) => f.id === id).part), PARTS.map((p) => p.id), d.id);
+    assert.equal(d.marks.length, 3, d.id);
+    for (const m of d.marks) assert.ok(TOKENS[m], d.id + " " + m);
     assert.ok(TAGS.includes(d.wish), d.id);
   }
 });
@@ -63,7 +65,7 @@ test("after two rejections the next throw always succeeds", () => {
 });
 
 test("reasons and reject lines are filled in", () => {
-  const face = ["flag", "bolt", "flame", "engine", "shark"];
+  const face = ["seed", "knife", "match"];
   const list = pickCandidates(face, "分析");
   for (const c of list) {
     const r = throwBlocks(c, 0);

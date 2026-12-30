@@ -1,0 +1,215 @@
+/**
+ * 人生節點的九段小畫面（72×44 像素，會一直循環動）。
+ * 中間黑色的小人就是觀眾自己。沒有文字，只用畫面說故事。
+ * 之後想換成手繪圖：把 drawScene 裡對應的函式改成 drawImage 就好。
+ */
+export const SCENE_W = 72;
+export const SCENE_H = 44;
+const ME = "#0a0610";
+
+/** 小人：腳在 (x, y)。 */
+function fig(p, x, y, { color = ME, walk = 0, flip = false, small = false, arm = 0 } = {}) {
+  x = Math.round(x);
+  y = Math.round(y);
+  const h = small ? 0.7 : 1;
+  const step = Math.round(Math.sin(walk) * 1.4);
+  p.rect(x - 1, y - Math.round(4 * h), 1, Math.round(4 * h), color);
+  p.rect(x + 1, y - Math.round(4 * h), 1, Math.round(4 * h), color);
+  if (walk) {
+    p.rect(x - 1 + step, y - 1, 1, 1, color);
+    p.rect(x + 1 - step, y - 1, 1, 1, color);
+  }
+  p.rect(x - 1, y - Math.round(9 * h), 3, Math.round(5 * h), color);
+  p.oval(x, y - Math.round(11 * h), small ? 1 : 2, small ? 1 : 2, color);
+  if (arm) p.rect(flip ? x - 3 : x + 2, y - Math.round(8 * h) - arm, 1, 3, color);
+}
+
+function sky(p, top, bottom, split = 30) {
+  for (let y = 0; y < SCENE_H; y += 1) {
+    const c = y < split ? top[Math.min(top.length - 1, Math.floor((y / split) * top.length))] : bottom;
+    p.rect(0, y, SCENE_W, 1, c);
+  }
+}
+
+function rain(p, t, color = "#7af0ff", n = 22, from = 0, slant = 1) {
+  for (let i = 0; i < n; i += 1) {
+    const x = (i * 37 + Math.floor(t * 18 * slant)) % (SCENE_W + 10) - 5;
+    const y = (i * 23 + t * 70) % (SCENE_H + 6) - 4;
+    if (y < from) continue;
+    p.rect(x, y, 1, 3, color);
+  }
+}
+
+const SCENES = {
+  // 下雨，小人一個人在公車站牌下躲雨等
+  rainWait(p, t) {
+    sky(p, ["#3b2bd6", "#5a2ee0", "#7a3cff"], "#ff4fa0", 34);
+    p.rect(0, 34, SCENE_W, 1, "#ffc2e0");
+    p.rect(14, 12, 30, 3, "#ffd84a");
+    p.rect(15, 15, 1, 19, "#ffd84a");
+    p.rect(42, 15, 1, 19, "#ffd84a");
+    p.rect(52, 10, 1, 24, "#e8e0ff");
+    p.disc(52, 9, 4, "#ffd84a");
+    p.rect(51, 8, 3, 2, "#ff4f6a");
+    rain(p, t);
+    // 雨不會淋進站牌底下
+    p.rect(16, 15, 26, 19, "#5a2ee099");
+    const look = Math.floor(t / 1.6) % 2;
+    fig(p, 29, 34);
+    p.px(look ? 27 : 31, 23, "#ffd84a");
+    for (let i = 0; i < 3; i += 1) p.rect(((i * 25 + t * 6) % 72), 37 + i * 2, 4, 1, "#ff8ac4");
+  },
+  // 下雨，小人沒撐傘，自己在雨裡走
+  rainWalk(p, t) {
+    sky(p, ["#2a3be0", "#3b5cff", "#4f7aff"], "#2fd0a0", 34);
+    p.rect(0, 34, SCENE_W, 1, "#b8ffe8");
+    for (let i = 0; i < 4; i += 1) {
+      const r = ((t * 3 + i * 0.7) % 3) * 2;
+      p.oval(10 + i * 17, 39, Math.round(r) + 1, 1, "#7af0ff");
+    }
+    rain(p, t, "#d8f8ff", 30);
+    const x = 6 + ((t * 9) % 60);
+    fig(p, x, 34, { walk: t * 10 });
+  },
+  // 下雨，小人把傘撐在另一個小孩頭上，自己淋濕
+  umbrella(p, t) {
+    sky(p, ["#ff5a3c", "#ff7a3c", "#ff9a3c"], "#7a2bd6", 34);
+    p.rect(0, 34, SCENE_W, 1, "#d8b8ff");
+    rain(p, t, "#fff0a0", 26);
+    for (let yy = -6; yy <= 0; yy += 1) {
+      const hw = Math.round(9 * Math.sqrt(1 - (yy / 6.5) ** 2));
+      p.rect(42 - hw, 20 + yy, hw * 2 + 1, 1, "#ff2e63");
+    }
+    p.rect(39, 15, 1, 5, "#ff9ab4");
+    p.rect(45, 15, 1, 5, "#ff9ab4");
+    p.rect(42, 20, 1, 6, "#2a1a24");
+    fig(p, 43, 34, { color: "#ffd84a", small: true });
+    fig(p, 36, 34, { arm: 2 });
+    p.rect(35, 20, 6, 1, ME);
+    // 小人身上的雨滴
+    const d = Math.floor(t * 6) % 3;
+    p.px(35 + d, 22 + d * 2, "#fff0a0");
+  },
+  // 兩個人牽著紅線，線突然斷了，小人轉身
+  cut(p, t) {
+    sky(p, ["#ff7a59", "#ff8f6a", "#ffa47a"], "#ff3d7a", 34);
+    p.rect(0, 34, SCENE_W, 1, "#ffd0e0");
+    const u = t % 3.2;
+    fig(p, 22, 34, { color: "#38e0ff" });
+    const broke = u > 1.6;
+    const turn = u > 2;
+    const mx = turn ? 50 + Math.min(4, (u - 2) * 4) : 50;
+    fig(p, mx, 34, { flip: turn, walk: turn ? u * 10 : 0 });
+    if (!broke) {
+      for (let x = 24; x <= 48; x += 1) p.px(x, 27 + Math.round(Math.sin(x * 0.4 + t * 3) * 0.6), "#ff1e3c");
+    } else {
+      const k = Math.min(6, (u - 1.6) * 14);
+      for (let x = 24; x <= 34; x += 1) p.px(x, 27 + Math.round(((x - 24) / 10) * k), "#ff1e3c");
+      for (let x = 38; x <= 48; x += 1) p.px(x, 27 + Math.round(((48 - x) / 10) * k), "#ff1e3c");
+      if (u < 2) {
+        p.px(35, 25, "#ffffff");
+        p.px(37, 29, "#ffffff");
+        p.px(36, 27, "#ffe14a");
+      }
+    }
+  },
+  // 彩色的人慢慢走遠，小人被線纏住，拉著不放
+  bound(p, t) {
+    sky(p, ["#12b8a0", "#18c8a8", "#20d8b0"], "#ff9a2a", 34);
+    p.rect(0, 34, SCENE_W, 1, "#ffe0a0");
+    const u = (t % 4) / 4;
+    const ox = 22 - u * 16;
+    fig(p, ox, 34, { color: "#ff4fd0", walk: t * 8, small: u > 0.5 });
+    fig(p, 50, 34, { arm: 1, flip: true });
+    for (let x = ox + 1; x <= 47; x += 1) {
+      const v = (x - ox) / (47 - ox);
+      p.px(x, 27 - Math.round(Math.sin(v * Math.PI) * 2), "#ff1e3c");
+    }
+    for (let i = 0; i < 4; i += 1) {
+      p.rect(48, 26 + i * 2, 5, 1, "#ff1e3c");
+    }
+  },
+  // 小人站在鏡子前，鏡子裡的自己裂開
+  crack(p, t) {
+    sky(p, ["#8a2be2", "#9b3cf0", "#ac4dff"], "#ffd84a", 36);
+    p.rect(36, 4, 26, 34, "#c99a14");
+    p.rect(38, 6, 22, 30, "#9ee8ff");
+    p.rect(38, 6, 22, 8, "#c8f4ff");
+    fig(p, 49, 34, { color: "#3a2a5a" });
+    fig(p, 22, 38);
+    const u = (t % 3) / 3;
+    const n = Math.min(6, Math.floor(u * 10));
+    const pts = [[49, 6], [46, 12], [51, 17], [47, 23], [52, 29], [48, 36]];
+    for (let i = 0; i < n - 1 && i < pts.length - 1; i += 1) p.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], "#ffffff");
+    if (n >= 4) p.line(47, 23, 40, 20, "#ffffff");
+    if (n >= 5) p.line(51, 17, 58, 13, "#ffffff");
+  },
+  // 深夜，小人在檯燈下一直敲電腦
+  night(p, t) {
+    sky(p, ["#1a1060", "#22147a", "#2a1890"], "#ff5a8a", 30);
+    p.rect(6, 4, 22, 16, "#3a2aa0");
+    p.disc(20, 10, 3, "#ffe14a");
+    p.disc(21, 9, 2, "#3a2aa0");
+    for (let i = 0; i < 4; i += 1) if (Math.floor(t * 2 + i) % 3) p.px(9 + i * 4, 6 + (i % 2) * 8, "#ffffff");
+    p.rect(30, 30, 40, 2, "#ffd84a");
+    p.rect(32, 32, 2, 12, "#ffd84a");
+    p.rect(66, 32, 2, 12, "#ffd84a");
+    p.rect(56, 18, 1, 12, "#ffe14a");
+    p.rect(52, 16, 7, 3, "#ffe14a");
+    for (let y = 19; y < 30; y += 1) {
+      const w = Math.round((y - 19) * 0.8);
+      p.g.globalAlpha = 0.35;
+      p.rect(55 - w, y, w * 2 + 2, 1, "#fff6a0");
+      p.g.globalAlpha = 1;
+    }
+    p.rect(40, 23, 10, 7, "#38e0ff");
+    p.rect(41, 24, 8, 5, Math.floor(t * 4) % 2 ? "#a8f8ff" : "#7af0ff");
+    p.rect(38, 29, 14, 1, "#e8e0ff");
+    fig(p, 34, 34, {});
+    p.rect(35, 26 + (Math.floor(t * 8) % 2), 4, 1, ME);
+  },
+  // 小人推開一扇發光的門，門外是很鮮豔的新世界
+  door(p, t) {
+    sky(p, ["#5a0a4a", "#6a0e58", "#7a1266"], "#3a0a30", 36);
+    const u = Math.min(1, (t % 4) / 2);
+    const cols = ["#ff3355", "#ff8a2a", "#ffd84a", "#46e0a8", "#38a8ff", "#8f5cff"];
+    p.rect(34, 6, 20, 30, "#2a0420");
+    const open = Math.round(18 * u);
+    for (let x = 0; x < open; x += 1) {
+      for (let y = 0; y < 28; y += 1) {
+        const k = Math.floor((x + y * 0.5 - t * 6) / 3);
+        p.px(35 + x, 7 + y, cols[((k % 6) + 6) % 6]);
+      }
+    }
+    p.rect(35 + open, 7, Math.max(1, 18 - open), 28, "#c9a24a");
+    p.frame(33, 5, 22, 32, "#ffd84a");
+    for (let i = 0; i < 8 && u > 0.3; i += 1) {
+      const x = 44 - ((t * 10 + i * 9) % 40);
+      p.px(x, 36 + (i % 3), cols[i % 6]);
+    }
+    const fx = u < 1 ? 22 : 22 + Math.min(18, ((t % 4) - 2) * 9);
+    fig(p, fx, 36, { walk: u >= 1 ? t * 9 : 0 });
+  },
+  // 小人站在路口，前面有好幾條路，慢慢往前走
+  road(p, t) {
+    sky(p, ["#ff6a3c", "#ff8a4a", "#ffb05a"], "#9b3cf0", 18);
+    p.disc(36, 18, 6, "#ffe14a");
+    p.rect(0, 18, SCENE_W, 26, "#9b3cf0");
+    const roads = [[-24, "#ffd84a"], [0, "#ff4fd0"], [24, "#38e0ff"]];
+    for (const [dx, c] of roads) {
+      for (let y = 18; y < 44; y += 1) {
+        const v = (y - 18) / 26;
+        const x = 36 + dx * (1 - v) * 1.1;
+        const w = Math.round(1 + v * 4);
+        p.rect(x - w / 2, y, w, 1, c);
+      }
+    }
+    const u = (t % 5) / 5;
+    fig(p, 36, 43 - u * 10, { walk: t * 6, small: u > 0.5 });
+  }
+};
+
+export function drawScene(p, id, t) {
+  p.g.clearRect(0, 0, SCENE_W, SCENE_H);
+  SCENES[id]?.(p, t);
+}

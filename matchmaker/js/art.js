@@ -3,7 +3,6 @@
  * 把對應的 draw 函式改成 drawImage(你的 PNG) 就好。
  */
 import { canvas, Pen, heart, sparkle } from "./pixel.js";
-import { FRAGMENT } from "./data.js";
 
 export const FACE_W = 48;
 export const FACE_H = 56;
@@ -206,18 +205,6 @@ export function drawFace(p, face, t = 0, { hintPart = null, glow = [] } = {}) {
 export function faceCanvas() {
   const c = canvas(FACE_W, FACE_H);
   return { c, p: new Pen(c.getContext("2d")) };
-}
-
-/** 單一碎片的小圖（手機用）。 */
-export function fragmentTile(id, t = 0, ghost = true) {
-  const f = FRAGMENT[id];
-  const r = REGION[f.part];
-  const c = canvas(r.w, r.h);
-  const p = new Pen(c.getContext("2d"));
-  p.g.translate(-r.x, -r.y);
-  if (ghost) drawHead(p, 0.25);
-  drawFragment(p, id, t);
-  return c;
 }
 
 // ───────── 舞台 ─────────

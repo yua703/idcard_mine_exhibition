@@ -7,13 +7,16 @@
  *
  * 測試用快捷鍵（不用手機也能看每一幕）：
  *   N：替手機做下一個動作（一步一步看）
- *   1 開場　2 拼面相　3 洗牌　4 抽牌　5 看牌提問　6 選人　7 擲筊　8 揭曉
+ *   1 開場　2 人生小畫面　3 洗牌　4 抽牌　5 看牌提問　6 選人　7 擲筊　8 揭曉
  *   （數字鍵會快轉到那一幕，然後停下來，用 N 或手機繼續）
  */
-import { PARTS, FRAGMENTS, FRAGMENT, CARD, TAG_COLOR, TRAIT_WORD, TRAIT_READ, CAND_INTRO, num } from "./data.js";
+import { NODES, TOKENS, PRELUDE, CARD, TAG_COLOR, TRAIT_READ, CAND_INTRO, num } from "./data.js";
 import { counts, topTags, dealCards, pickCandidates, throwBlocks, rejectLine, reasons } from "./match.js";
 import { Pen } from "./pixel.js";
 import * as art from "./art.js";
+import { drawSoul, drawToken, soulAnchor, soulWrist } from "./soul.js";
+import { drawScene, SCENE_W, SCENE_H } from "./scenes.js";
+import { canvas } from "./pixel.js";
 import { openLink, newRoom } from "./link.js";
 
 const $ = (id) => document.getElementById(id);
@@ -21,8 +24,8 @@ const cv = $("stage");
 const g = cv.getContext("2d");
 g.imageSmoothingEnabled = false;
 const pen = new Pen(g);
-const face = art.faceCanvas();
-const face2 = art.faceCanvas();
+const sceneCv = canvas(SCENE_W, SCENE_H);
+const scenePen = new Pen(sceneCv.getContext("2d"));
 const ui = $("ui");
 
 // ───────── 狀態 ─────────
@@ -41,8 +44,9 @@ function fresh() {
     room: newRoom(),
     ready: false,
     busy: false,
-    part: 0,
-    face: {},
+    line: -1,
+    node: 0,
+    marks: [],
     shuffle: 0,
     cards: [],
     cardIdx: -1,
@@ -61,7 +65,7 @@ function fresh() {
   };
 }
 
-const faceList = () => PARTS.map((p) => S.face[p.id]).filter(Boolean);
+const faceList = () => S.marks;
 
 function publicState() {
   return {
@@ -69,8 +73,9 @@ function publicState() {
     room: S.room,
     ready: S.ready,
     busy: S.busy,
-    part: S.part,
-    face: S.face,
+    line: S.line,
+    node: S.node,
+    marks: S.marks,
     shuffle: S.shuffle,
     cards: S.cards.map((c, i) => (i === S.cardIdx || S.cardRejected.includes(i) ? c : { hidden: true })),
     cardIdx: S.cardIdx,
@@ -141,7 +146,7 @@ function reset() {
   tok += 1;
   link?.close();
   S = fresh();
-  Object.assign(anim, { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0 });
+  Object.assign(anim, { fly: null, flash: 0, flip: null, throwAt: 0, cut: 0, hearts: [], shuffle: 0, hitAt: -99 });
   Object.assign(lay, { split: IDLE_SPLIT, splitTo: IDLE_SPLIT, curtain: 1, curtainTo: 1 });
   anim.cutScene = 0;
   document.body.classList.remove("cutscene");
@@ -182,15 +187,17 @@ async function run(fn) {
 function onMessage(msg) {
   if (msg.type === "hello") {
     push();
-    if (S.phase === "idle") run(intro);
+    if (S.phase === "idle") run(prelude);
     return;
   }
-  if (msg.type !== "act" || S.busy) return;
+  if (msg.type !== "act") return;
   lastAct = Date.now();
   const a = msg.a;
-  if (a === "start" && S.phase === "intro" && S.ready) run(startFace);
-  else if (a === "place" && S.phase === "face" && msg.part === S.part) run(() => place(msg.id));
-  else if (a === "seal" && S.phase === "seal") run(seal);
+  // 導入文字：手機唸到第幾句，電視就顯示第幾句
+  if (a === "line" && S.phase === "prelude") return set({ line: Number(msg.i) });
+  if (S.busy) return;
+  if (a === "pray" && S.phase === "prelude") run(opening);
+  else if (a === "memory" && S.phase === "memory" && Number(msg.node) === S.node) run(() => place(Number(msg.opt)));
   else if (a === "shuffle" && S.phase === "shuffle") shuffle(msg.d);
   else if (a === "pick" && S.phase === "pick") run(() => pick(msg.i));
   else if (a === "confirm" && S.phase === "confirm") run(() => confirm(Number(msg.k)));
@@ -199,56 +206,54 @@ function onMessage(msg) {
   else if (a === "throw" && S.phase === "throw") run(doThrow);
 }
 
-async function intro(t) {
+/** 掃碼之後：電視變黑、布幕關上，等手機唸完導入、觀眾拜完。 */
+async function prelude() {
   lastAct = Date.now();
-  set({ phase: "opening", ready: false, busy: true });
-  // 全螢幕布幕：先關上，換好版面，再拉開
-  Object.assign(lay, { curtainTo: 0, speed: 1 / 45 });
-  await sleep(1200);
-  Object.assign(lay, { split: PLAY_SPLIT, splitTo: PLAY_SPLIT });
-  await sleep(500);
+  set({ phase: "prelude", line: 0, busy: false });
+  Object.assign(lay, { split: PLAY_SPLIT, splitTo: PLAY_SPLIT, curtain: 0, curtainTo: 0 });
+}
+
+/** 拜完了：布幕拉開，媒婆開口。 */
+async function opening(t) {
+  set({ phase: "opening", busy: true });
   Object.assign(lay, { curtainTo: 1, speed: 1 / 85 });
   await sleep(1900);
   set({ phase: "intro" });
-  await say("嗯……面相不錯嘛。", 900);
-  await say("但長這麼好看，該不會整過形、在隱瞞什麼吧？", 1000);
-  await say("人的臉會騙人，心不會。把你心中的臉，拼給我看。", 600);
+  await say("嗯……你來了。", 800);
+  await say("人的臉會騙人，走過的路不會。", 900);
+  await say("讓我看看，你經歷過什麼。", 500);
   cancelled(t);
-  set({ ready: true, busy: false });
+  set({ phase: "memory", node: 0, busy: false });
+  await say("選一段最像你的，往上滑交給我。", 300);
 }
 
-async function startFace() {
-  set({ phase: "face", part: 0 });
-  await say("先從頭頂開始。在手機上選一片，往上滑給我。", 400);
-}
-
-async function place(id) {
-  const frag = FRAGMENT[id];
-  const part = PARTS.at(S.part);
-  if (!frag || frag.part !== part.id) return;
+/** 觀眾選了一段經歷：小畫面飛上來，變成信物，打進人影。 */
+async function place(opt) {
+  const node = NODES.at(S.node);
+  const o = node?.opts[opt];
+  if (!o) return;
   set({ busy: true });
-  anim.fly = { id, part: part.id, t0: performance.now() };
-  await sleep(750);
+  anim.fly = { scene: o.id, token: o.token, t0: performance.now() };
+  await sleep(1600);
   anim.fly = null;
-  addHearts(MID, 60, 4, TAG_COLOR[frag.tag]);
-  set({ face: { ...S.face, [part.id]: id }, part: S.part + 1, busy: false });
-  if (S.part >= PARTS.length) {
-    set({ phase: "seal" });
-    await say(frag.quip, 900);
-    await say("拼好了？搖一搖手機，把這張臉定型。", 400);
-  } else {
-    say(frag.quip + "　下一個，" + PARTS.at(S.part).name + "。", 600).catch(() => {});
-  }
+  anim.hitAt = performance.now() / 1000;
+  addHearts(MID, 50, 6, "#ffffff");
+  set({ marks: [...S.marks, o.token] });
+  await say(o.line, 1100);
+  if (S.marks.length >= NODES.length) return read();
+  set({ node: S.node + 1, busy: false });
+  say("下一段。", 300).catch(() => {});
 }
 
-async function seal() {
+async function read() {
   set({ busy: true, phase: "read" });
   anim.flash = performance.now();
   await sleep(700);
   const f = faceList();
-  const c = counts(f);
-  const [a, b] = topTags(f);
-  await say(`你這張臉，${num(c[a])}分${TRAIT_WORD[a]}、${num(c[b])}分${TRAIT_WORD[b]}。`, 900);
+  const list = [...new Set(f)].map((id) => TOKENS[id].unit + TOKENS[id].name);
+  const text = list.length > 1 ? list.slice(0, -1).join("、") + "，還有" + list.at(-1) : list[0];
+  await say(`你心裡裝著${text}。`, 1000);
+  const [a] = topTags(f);
   await say(TRAIT_READ[a], 1200);
   set({ phase: "shuffle", shuffle: 0, busy: false });
   await say("來，用手指在手機上攪一攪，幫你洗牌。", 300);
@@ -344,7 +349,7 @@ async function advice(keep) {
 async function toThrow(i) {
   set({ chosen: i, phase: "throw", res: null, resText: "", busy: true });
   await say("你選了他，但他選不選你，要問神明。", 600);
-  await say("一片是你，一片是他。把手機往下甩，擲筊！", 200);
+  await say("一片是你，一片是他。把手機往上甩，擲筊！", 200);
   set({ busy: false });
 }
 
@@ -378,7 +383,7 @@ async function reveal(c, res) {
   const lines = reasons(faceList(), S.wish, c, res);
   set({
     phase: "reveal",
-    match: { name: c.d.name, face: c.d.face, wish: c.d.wish, myWish: S.wish, star: CARD[S.wish].star, reasons: lines, same: c.same }
+    match: { name: c.d.name, marks: c.d.marks, wish: c.d.wish, myWish: S.wish, star: CARD[S.wish].star, reasons: lines, same: c.same }
   });
   await say(`他是——${c.d.name}。`, 1200);
   for (const line of lines) await say(line, 1300);
@@ -400,8 +405,8 @@ addEventListener("keydown", (e) => {
 });
 
 // ───────── 測試用：假裝手機 ─────────
-const ORDER = ["idle", "opening", "intro", "face", "seal", "read", "shuffle", "pick", "confirm", "choose", "advice", "throw", "throwing", "reveal"];
-const JUMP = { 1: ["intro", "開場"], 2: ["face", "拼面相"], 3: ["shuffle", "洗牌"], 4: ["pick", "抽牌"], 5: ["confirm", "看牌提問"], 6: ["choose", "選人"], 7: ["throw", "擲筊"], 8: ["reveal", "揭曉"] };
+const ORDER = ["idle", "prelude", "opening", "intro", "memory", "read", "shuffle", "pick", "confirm", "choose", "advice", "throw", "throwing", "reveal"];
+const JUMP = { 1: ["intro", "開場"], 2: ["memory", "人生小畫面"], 3: ["shuffle", "洗牌"], 4: ["pick", "抽牌"], 5: ["confirm", "看牌提問"], 6: ["choose", "選人"], 7: ["throw", "擲筊"], 8: ["reveal", "揭曉"] };
 const fake = (a, extra = {}) => onMessage({ type: "act", a, ...extra });
 
 /** 替手機做目前這一幕的下一個動作。做了就回傳 true。 */
@@ -409,12 +414,8 @@ function fakeStep() {
   if (S.phase === "idle") return onMessage({ type: "hello" }), true;
   if (S.busy) return false;
   const ph = S.phase;
-  if (ph === "intro" && S.ready) fake("start");
-  else if (ph === "face") {
-    const part = PARTS.at(S.part);
-    const opts = FRAGMENTS.filter((f) => f.part === part.id);
-    fake("place", { part: S.part, id: opts.at(Math.floor(Math.random() * opts.length)).id });
-  } else if (ph === "seal") fake("seal");
+  if (ph === "prelude") fake("pray");
+  else if (ph === "memory") fake("memory", { node: S.node, opt: Math.floor(Math.random() * 3) });
   else if (ph === "shuffle") fake("shuffle", { d: 400 });
   else if (ph === "pick") fake("pick", { i: [0, 1, 2].find((i) => !S.cardRejected.includes(i)) });
   else if (ph === "confirm") fake("confirm", { k: 0 });
@@ -480,8 +481,20 @@ function drawQR() {
 }
 
 // ───────── HTML 疊層 ─────────
+let shownLine = -2;
 function renderUI() {
   document.body.dataset.phase = S.phase;
+
+  // 導入文字
+  if (S.phase === "prelude" && S.line !== shownLine) {
+    shownLine = S.line;
+    const el = $("preText");
+    el.innerHTML = (PRELUDE[S.line] ?? "").replace("一線", '<span class="red">一線</span>');
+    el.style.animation = "none";
+    void el.offsetWidth;
+    el.style.animation = "";
+  }
+  if (S.phase !== "prelude") shownLine = -2;
 
   // 牌面
   if (S.cardIdx >= 0) {
@@ -532,8 +545,7 @@ function renderUI() {
 // 互動時：左邊 0～PLAY_X 是舞台，右邊 PLAY_X～W 是媒婆的攤位。
 const PLAY_X = Math.round(art.W * PLAY_SPLIT); // 159
 const MID = Math.round(PLAY_X / 2); // 左邊的中心 80
-const FACE_AT = art.MIRROR.face;
-const BLOCK_X = [MID - 34, MID + 34];
+const BLOCK_X = [MID - 26, MID + 26];
 const CARD_X = [MID - 66, MID - 20, MID + 26];
 const ROW_Y = [4, 50, 96];
 
@@ -543,21 +555,49 @@ function addHearts(x, y, n, color) {
   }
 }
 
-function drawFaceAt(fc, f, x, y, t, opts) {
-  fc.p.g.clearRect(0, 0, art.FACE_W, art.FACE_H);
-  art.drawFace(fc.p, f, t, opts);
-  g.drawImage(fc.c, Math.round(x), Math.round(y));
+// 人影的位置（左邊舞台的正中間，身體貼著畫面下緣）
+const SOUL = { x: MID, by: art.H, s: 1.4 };
+
+/**
+ * 經歷飛進人影：
+ *   0～0.7 秒：小畫面從下面浮上來、停在中間
+ *   0.7～1.0 秒：小畫面縮小、碎掉，變成信物
+ *   1.0～1.6 秒：信物飛過去，插進／停在人影身上
+ */
+function drawFly(el, t) {
+  const { scene, token } = anim.fly;
+  const cx = MID, cy = 40;
+  if (el < 1) {
+    const u = Math.min(1, el / 0.7);
+    const e = 1 - (1 - u) ** 3;
+    const y = art.H + 30 + (cy - art.H - 30) * e;
+    const k = el < 0.7 ? 1.4 : 1.4 * (1 - (el - 0.7) / 0.3);
+    drawScene(scenePen, scene, t);
+    const w = Math.max(1, Math.round(SCENE_W * k)), h = Math.max(1, Math.round(SCENE_H * k));
+    pen.rect(cx - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, "#fff6e0");
+    g.drawImage(sceneCv, Math.round(cx - w / 2), Math.round(y - h / 2), w, h);
+    if (el > 0.7) {
+      // 碎片往外噴
+      const v = (el - 0.7) / 0.3;
+      for (let i = 0; i < 14; i += 1) {
+        const a = i * 2.4;
+        pen.rect(cx + Math.cos(a) * v * 30, cy + Math.sin(a) * v * 20, 2, 2, ["#ffd84a", "#ff4fd0", "#38e0ff"][i % 3]);
+      }
+    }
+    return;
+  }
+  const u = Math.min(1, (el - 1) / 0.6);
+  const e = u * u;
+  const to = soulAnchor(token, SOUL.x, SOUL.by, SOUL.s);
+  const x = cx + (to.x - cx) * e;
+  const y = cy + (to.y - cy) * e - Math.sin(u * Math.PI) * 10;
+  drawToken(pen, token, x, y, t, 3 - u * 1.5);
 }
 
-function regionCenter(part) {
-  const r = art.REGION[part];
-  return { x: FACE_AT.x + r.x + r.w / 2, y: FACE_AT.y + r.y + r.h / 2 };
-}
-
-/** 紅線：一端在水晶球座。拼面相時另一端綁在鏡中人的右手；其他時候從畫面下緣出去（接到電視外的真紅線）。 */
+/** 紅線：一端在水晶球座。人影出現時另一端綁在人影的右手；其他時候從畫面下緣出去（接到電視外的真紅線）。 */
 function drawString(t, bx, toMirror) {
   const x0 = bx - 12, y0 = art.boothReady() ? 95 : art.BOOTH.ballY + 22;
-  const end = toMirror ? { x: art.MIRROR.wrist.x + 3, y: art.MIRROR.wrist.y + 1 } : { x: PLAY_X + 4, y: art.H };
+  const end = toMirror ? soulWrist(SOUL.x, SOUL.by, SOUL.s) : { x: PLAY_X + 4, y: art.H };
   const ctrl = toMirror ? { x: (x0 + end.x) / 2, y: Math.max(y0, end.y) + 14 } : { x: x0 - 20, y: y0 + 30 };
   let prev = null;
   for (let i = 0; i <= 20; i += 1) {
@@ -612,27 +652,24 @@ function frame(now) {
   }
   pen.rect(LX, 0, 1, art.H, art.PAL.goldD);
 
-  const mirrorPhase = ["opening", "intro", "face", "seal", "read"].includes(ph) && playing;
-  if (playing && !mirrorPhase) drawString(t, LX + (art.W - LX) / 2, false);
-  if (mirrorPhase) {
-    art.drawMirror(pen, t);
-    const hint = ph === "face" && S.part < PARTS.length ? PARTS.at(S.part).id : null;
-    const top = topTags(faceList()).at(0);
-    const glowIds = ph === "read" ? faceList().filter((id) => FRAGMENT[id].tag === top) : [];
-    drawFaceAt(face, S.face, FACE_AT.x, FACE_AT.y, t, { hintPart: hint, glow: glowIds });
-    art.drawFaceLeading(pen, FACE_AT.x, FACE_AT.y);
-    art.drawMirrorHand(pen, t);
+  // 掃碼後的導入：整個畫面先黑掉
+  if (ph === "prelude") {
+    pen.rect(0, 0, art.W, art.H, "#000000");
+    requestAnimationFrame(frame);
+    return;
+  }
+
+  const soulPhase = ["opening", "intro", "memory", "read"].includes(ph) && playing;
+  if (playing && !soulPhase) drawString(t, LX + (art.W - LX) / 2, false);
+  if (soulPhase) {
+    // 人影後面一圈淡淡的光
+    g.globalAlpha = 0.35;
+    pen.disc(SOUL.x, SOUL.by - 2.45 * 20 * SOUL.s, 46, "#3a1d5c");
+    pen.disc(SOUL.x, SOUL.by - 2.45 * 20 * SOUL.s, 36, "#4a2470");
+    g.globalAlpha = 1;
     drawString(t, LX + (art.W - LX) / 2, true);
-    if (anim.fly) {
-      const u = Math.min(1, (now - anim.fly.t0) / 700);
-      const e = 1 - (1 - u) ** 3;
-      const to = regionCenter(anim.fly.part);
-      const x = MID + (to.x - MID) * e;
-      const y = art.H + 20 + (to.y - art.H - 20) * e - Math.sin(u * Math.PI) * 18;
-      const tile = art.fragmentTile(anim.fly.id, t, false);
-      const s = 1 + Math.round((1 - e) * 1);
-      g.drawImage(tile, Math.round(x - (tile.width * s) / 2), Math.round(y - (tile.height * s) / 2), tile.width * s, tile.height * s);
-    }
+    drawSoul(g, SOUL.x, SOUL.by, t, S.marks, { s: SOUL.s, hitAt: anim.hitAt });
+    if (anim.fly) drawFly((now - anim.fly.t0) / 1000, t);
     if (anim.flash) {
       const u = (now - anim.flash) / 600;
       if (u < 1) {
@@ -685,10 +722,9 @@ function frame(now) {
     });
     if (focus) drawThrow(now, t);
   } else if (["reveal", "bye"].includes(ph) && S.match) {
-    const his = Object.fromEntries(S.match.face.map((id) => [FRAGMENT[id].part, id]));
-    drawFaceAt(face, S.face, MID - 62, 12, t, { glow: S.match.same });
-    drawFaceAt(face2, his, MID + 14, 12, t, { glow: S.match.same });
-    art.heart(pen, MID - 2, 36 + Math.round(Math.sin(t * 4)), "#ff4d6d");
+    drawSoul(g, MID - 40, 70, t, S.marks, { s: 0.6 });
+    drawSoul(g, MID + 40, 70, t + 1.3, S.match.marks, { s: 0.6 });
+    art.heart(pen, MID - 2, 40 + Math.round(Math.sin(t * 4)), "#ff4d6d");
   }
 
   // 前面那個 overlay 什麼時候可以出現
@@ -709,23 +745,56 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+/** 地板：往畫面深處延伸的廟埕地磚，讓筊有「丟到遠處」的感覺。 */
+const HORIZON = 62, VP = { x: MID, y: 40 };
+function drawFloor() {
+  for (let y = HORIZON; y < art.H; y += 1) pen.rect(0, y, PLAY_X, 1, y % 2 ? "#2a1020" : "#2e1224");
+  for (let i = 0; i < 9; i += 1) {
+    const y = HORIZON + Math.round(((i + 1) / 9) ** 2 * (art.H - HORIZON));
+    pen.rect(0, y, PLAY_X, 1, "#4a1c30");
+  }
+  for (let i = -6; i <= 6; i += 1) pen.line(VP.x + i * 6, HORIZON, VP.x + i * 40, art.H, "#4a1c30");
+  pen.rect(0, HORIZON, PLAY_X, 1, "#6a2a40");
+}
+
+function blockAt(x, y, yes, angle, sc) {
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  g.scale(sc, sc);
+  art.drawBlock(pen, 0, 0, yes, angle);
+  g.restore();
+}
+
+const LAND_Y = 100;
 function drawThrow(now, t) {
-  const Y = 108;
+  drawFloor();
   if (S.phase !== "throwing") {
-    BLOCK_X.forEach((x, k) => art.drawBlock(pen, x, Y + Math.round(Math.sin(t * 3 + k) * 2), false, Math.sin(t * 2 + k) * 0.2));
+    // 筊還在你手上：很靠近鏡頭、很大
+    BLOCK_X.forEach((x, k) => blockAt(MID + (k ? 20 : -20), 128 + Math.round(Math.sin(t * 3 + k) * 2), k === 0, Math.sin(t * 2 + k) * 0.2, 2));
     return;
   }
   const el = (now - anim.throwAt) / 1000;
-  const drop = (start, x, yes) => {
-    const u = Math.max(0, Math.min(1, (el - start) / 1.1));
-    const bounce = u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u) * 16 : 0;
-    const y = u < 1 ? 82 + (Y - 82) * Math.min(1, u * 1.6) - bounce : Y;
-    const landed = u >= 1;
-    art.drawBlock(pen, x, y, landed ? yes : Math.floor(el * 12) % 2 === 0, landed ? 0 : el * 9);
+  const toss = (start, k, yes) => {
+    const u = (el - start) / 1.0;
+    if (u < 0) return;
+    const x0 = MID + (k ? 16 : -16), xL = BLOCK_X.at(k);
+    if (u < 1) {
+      // 從鏡頭前面往裡面丟：越飛越小，劃一道弧線
+      const x = x0 + (xL - x0) * u;
+      const y = 135 + (LAND_Y - 135) * u - Math.sin(u * Math.PI) * 60;
+      const sc = 2.6 - 1.6 * u ** 0.6;
+      blockAt(x, y, Math.floor(el * 12) % 2 === 0, u * 14, sc);
+      return;
+    }
+    // 落地，彈兩下
+    const v = u - 1;
+    const hop = v < 0.25 ? Math.sin((v / 0.25) * Math.PI) * 5 : v < 0.4 ? Math.sin(((v - 0.25) / 0.15) * Math.PI) * 2 : 0;
+    pen.oval(xL, LAND_Y + 3, 9, 2, "#1a0810");
+    blockAt(xL, LAND_Y - hop, v < 0.4 ? Math.floor(v * 20) % 2 === 0 : yes, v < 0.4 ? v * 6 : 0, 1);
   };
   const [fa, fb] = art.blockFaces(anim.res);
-  drop(0, BLOCK_X.at(0), fa);
-  if (el > 1.3) drop(1.3, BLOCK_X.at(1), fb);
+  toss(0, 0, fa);
+  toss(1.3, 1, fb);
 }
 
 // data-box="x,y,w,h"：用舞台的像素座標擺 HTML。

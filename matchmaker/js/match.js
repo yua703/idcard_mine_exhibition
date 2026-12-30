@@ -2,15 +2,16 @@
  * 配對規則（純邏輯，電視端與測試共用）。
  *
  * 每個人有兩樣資料：
- *   面相 face：五片碎片 → 數出六種特質各有幾片
+ *   信物 marks：三段經歷變成的三個信物 → 數出六種特質各有幾個
  *   願望 wish：一種特質，代表「我想找怎樣的人」
- * 擲筊兩片：你那片＝他的面相有沒有你的願望；他那片＝你的面相有沒有他的願望。
+ * 擲筊兩片：你那片＝他心裡有沒有你的願望；他那片＝你心裡有沒有他的願望。
+ * （函式參數還叫 face，指的就是觀眾的信物陣列。）
  */
-import { TAGS, FRAGMENT, DESIGNERS } from "./data.js";
+import { TAGS, TOKENS, DESIGNERS } from "./data.js";
 
 export function counts(face) {
   const c = Object.fromEntries(TAGS.map((t) => [t, 0]));
-  for (const id of face) if (FRAGMENT[id]) c[FRAGMENT[id].tag] += 1;
+  for (const id of face) if (TOKENS[id]) c[TOKENS[id].tag] += 1;
   return c;
 }
 
@@ -42,14 +43,14 @@ export function dealCards(face, rng = Math.random) {
 }
 
 export function pieces(face, tag) {
-  return face.filter((id) => FRAGMENT[id]?.tag === tag);
+  return face.filter((id) => TOKENS[id]?.tag === tag);
 }
 
 /** 你和某位設計師的各項分數。 */
 export function pair(face, wish, d) {
-  const need = pieces(d.face, wish).length; // 他有你要的
+  const need = pieces(d.marks, wish).length; // 他有你要的
   const want = pieces(face, d.wish).length; // 你有他要的
-  const same = face.filter((id) => d.face.includes(id));
+  const same = [...new Set(face.filter((id) => d.marks.includes(id)))];
   return { need, want, same, score: need + want + same.length * 0.5, mine: need > 0, theirs: want > 0 };
 }
 
@@ -98,14 +99,14 @@ export function throwBlocks(cand, rejections) {
   return { mine: cand.mine, theirs: cand.theirs, holy: cand.mine && cand.theirs, forced: false };
 }
 
-const names = (ids) => ids.map((id) => FRAGMENT[id].name);
+const names = (ids) => [...new Set(ids)].map((id) => TOKENS[id].unit + TOKENS[id].name);
 const joinNames = (list) => (list.length > 1 ? list.slice(0, -1).join("、") + "和" + list.at(-1) : list[0] ?? "");
 
 /** 擲筊沒成功時，媒婆說的原因。 */
 export function rejectLine(cand, wish, result) {
   const d = cand.d;
-  if (result.mine && !result.theirs) return `你看上他，但他在找${d.wish}的人，你的臉上還沒有。`;
-  if (!result.mine && result.theirs) return `他其實很想要你……但他身上沒有你要的${wish}。`;
+  if (result.mine && !result.theirs) return `你看上他，但他在找${d.wish}的人，你心裡還沒有。`;
+  if (!result.mine && result.theirs) return `他其實很想要你……但他心裡沒有你要的${wish}。`;
   return "神明笑了。你們都不是彼此要的人。";
 }
 
@@ -113,13 +114,13 @@ export function rejectLine(cand, wish, result) {
 export function reasons(face, wish, cand, result) {
   const d = cand.d;
   const lines = [];
-  const his = names(pieces(d.face, wish));
+  const his = names(pieces(d.marks, wish));
   const yours = names(pieces(face, d.wish));
-  if (his.length) lines.push(`你想找${wish}的人，${d.name}有${joinNames(his)}。`);
-  else lines.push(`你想找${wish}的人，${d.name}的臉上還沒有，但他想陪你一起找。`);
-  if (yours.length) lines.push(`${d.name}想找${d.wish}的人，你拼了${joinNames(yours)}。`);
+  if (his.length) lines.push(`你想找${wish}的人，${d.name}心裡有${joinNames(his)}。`);
+  else lines.push(`你想找${wish}的人，${d.name}心裡還沒有，但他想陪你一起找。`);
+  if (yours.length) lines.push(`${d.name}想找${d.wish}的人，你心裡有${joinNames(yours)}。`);
   else lines.push(`${d.name}想找${d.wish}的人，你還沒有，但他願意給你一次機會。`);
-  if (cand.same.length) lines.push(`你們還有一樣的${joinNames(names(cand.same))}，志同道合。`);
+  if (cand.same.length) lines.push(`你們心裡都有${joinNames(names(cand.same))}，走過相似的路。`);
   lines.push(result.forced ? "緣分這種事，有時候是自己爭取來的。" : "你們都選了對方。");
   return lines;
 }
