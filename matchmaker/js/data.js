@@ -139,7 +139,7 @@ export const num = (n) => NUM[n] ?? String(n);
  * ※ 名字和 poem 還是暫定的，請換成組員自己的。
  */
 export const DESIGNERS = [
-  { id: "A", name: "齊悅", nick: "文昌帝君天崩開局穿越拯救我的段考成績", marks: ["umbrella", "flower", "match"], wish: "冒險", poem: "我習慣把大家顧好，想找一個會拉著我去冒險的人。", open: true },
+  { id: "A", name: "齊悅", nick: "文昌帝君天崩開局穿越拯救我的段考成績", marks: ["umbrella", "flower", "match"], wish: "合作", poem: "我習慣把大家顧好，想找一個也會顧著我、願意一起想的人。", open: true },
   { id: "B", name: "吳千佳", nick: "輕舟已撞大冰山", marks: ["feather", "knife", "key"], wish: "合作", poem: "我一個人走慣了，想找一個願意跟我一起想的人。", open: true },
   { id: "C", name: "孔奕寧", nick: "因禍得福巧克力", marks: ["seed", "mirror", "sun"], wish: "分析", poem: "我點子很多，卻常常想太多，想找一個幫我看清楚的人。", open: true }
 ];
