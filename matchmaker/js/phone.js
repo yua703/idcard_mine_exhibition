@@ -126,26 +126,16 @@ document.querySelector('.view[data-for="prelude"]').addEventListener("click", (e
 
 // ───────── 閉眼默念：觀眾按「閉上雙眼」，之後由工作人員在電視那邊按 Z 開始 ─────────
 let motionOk = false;
-let lastMotion = 0; // 最後一次收到動作感應的時間（有權限的手機會一直收到，就算拿著不動）
-/** iPhone 要在「按一下」的當下要權限，才能用搖晃感應。回傳 granted／denied／unsupported。 */
-async function askMotion() {
-  try {
-    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
-      const r = await DeviceMotionEvent.requestPermission();
-      motionOk = r === "granted";
-      if (typeof DeviceOrientationEvent?.requestPermission === "function") await DeviceOrientationEvent.requestPermission().catch(() => {});
-      return r;
-    }
-    motionOk = true;
-    return "unsupported";
-  } catch {
-    motionOk = false;
-    return "denied";
-  }
-}
 $("prayBtn").addEventListener("click", async () => {
   // iPhone 要按一下按鈕，才能使用動作感測（洗牌、擲筊都要用）
-  await askMotion();
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      motionOk = (await DeviceMotionEvent.requestPermission()) === "granted";
+      if (typeof DeviceOrientationEvent?.requestPermission === "function") await DeviceOrientationEvent.requestPermission();
+    } else motionOk = true;
+  } catch {
+    motionOk = false;
+  }
   clearTimeout(pre.timer);
   pre.praying = true;
   act("pray");
@@ -236,7 +226,6 @@ setInterval(() => {
   shakeAcc = 0;
 }, 150);
 addEventListener("devicemotion", (e) => {
-  lastMotion = Date.now();
   if (!S) return;
   const a = e.acceleration;
   const ag = e.accelerationIncludingGravity;
@@ -454,22 +443,3 @@ function buildResult() {
     a.click();
   };
 }
-
-// ───────── 感應不到搖晃時：補一顆「開啟搖晃感應」的按鈕 ─────────
-// 會發生的情況：觀眾沒按到「閉上雙眼」就開始了、中途重新整理或重新連線、按了「不允許」、
-// 或是在 LINE／IG 裡面打開網頁。手機有權限時，就算拿著不動也會一直收到感應，所以 1.2 秒都沒收到就是沒權限。
-setInterval(() => {
-  const v = document.body.dataset.view;
-  const need = v === "shuffle" || v === "throw";
-  const missing = need && Date.now() - lastMotion > 1200;
-  document.querySelectorAll(".motionFix").forEach((el) => (el.hidden = !missing));
-}, 400);
-document.querySelectorAll(".motionFix").forEach((btn) =>
-  btn.addEventListener("click", async () => {
-    const r = await askMotion();
-    await new Promise((res) => setTimeout(res, 700));
-    if (Date.now() - lastMotion < 1000) return; // 有了
-    btn.textContent = r === "denied" ? "搖晃感應被關掉了，請用下面的手指方式" : "這支手機感應不到，請用下面的手指方式";
-    btn.disabled = true;
-  })
-);
