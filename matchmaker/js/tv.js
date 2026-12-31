@@ -291,7 +291,8 @@ async function opening(t) {
   set({ phase: "intro" });
   await say("嗯……生得真好看。", 900);
   await say("可惜呀，皮相是最會騙人的東西。", 800);
-  await say("一個人走過什麼路，都會悄悄刻在他的面相上。", 1000);
+  await say("心，卻不會。", 900);
+  await say("一個人走過什麼路，都會悄悄刻在他心中的面相上。", 1000);
   await say("讓我替你，往回看一看。", 800);
   cancelled(t);
   return nodeIntro(0);
