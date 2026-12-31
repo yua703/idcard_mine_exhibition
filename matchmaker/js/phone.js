@@ -111,9 +111,16 @@ function showLine() {
   void el.offsetWidth;
   el.classList.add("in");
   pre.at = performance.now();
-  $("prayBtn").hidden = !last;
   $("preTap").hidden = last;
   act("line", { i: pre.i });
+  // 最後一句（雙手合十、閉上雙眼）：手機直接換成閉眼的文字，不用按任何東西，等工作人員按 Z
+  if (last) {
+    pre.praying = true;
+    $("prayTitle").textContent = "雙手合十，閉上雙眼";
+    $("praySub").innerHTML = "在心中默念你的名字<br>與你想遇見的人";
+    act("pray");
+    render();
+  }
   // 不會自己換下一句，要觀眾點一下
 }
 function nextLine() {
@@ -122,19 +129,12 @@ function nextLine() {
   showLine();
 }
 document.querySelector('.view[data-for="prelude"]').addEventListener("click", (e) => {
-  if (e.target.id === "prayBtn") return;
   if (performance.now() - pre.at > 600) nextLine();
 });
 
-// ───────── 閉眼默念：觀眾按「閉上雙眼」，之後由工作人員在電視那邊按 Z 開始 ─────────
+// ───────── 閉眼默念：最後一句出現就直接閉眼許願，之後由工作人員在電視那邊按 Z 開始 ─────────
 let motionOk = false;
-$("prayBtn").addEventListener("click", async () => {
-  // 搖晃感應的權限已經在一進來的入場確認拿好了，這裡不會再跳任何視窗
-  clearTimeout(pre.timer);
-  pre.praying = true;
-  act("pray");
-  render();
-});
+
 let woke = false;
 function onWake() {
   if (woke) return;

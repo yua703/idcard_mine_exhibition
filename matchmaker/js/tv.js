@@ -510,7 +510,6 @@ addEventListener("keydown", (e) => {
   else if (e.key === "z" || e.key === "Z") {
     if (S.phase !== "prelude") toast("現在不是默念的時候");
     else {
-      if (!S.prayed) toast("觀眾還沒按「閉上雙眼」，先開始了（iPhone 可能搖不了手機）");
       wake();
     }
   } else if (e.key === "n" || e.key === "N") {
@@ -529,7 +528,7 @@ function fakeStep() {
   if (S.tap) return tapNext(), true;
   if (S.busy) return false;
   const ph = S.phase;
-  if (ph === "prelude") return S.prayed ? (wake(), true) : (fake("pray"), true);
+  if (ph === "prelude") return wake(), true;
   else if (ph === "memory" && S.memStage === "choose") fake("memory", { node: S.node, opt: Math.floor(Math.random() * 3) });
   else if (ph === "memory") return false;
   else if (ph === "shuffle") fake("shuffle", { d: 400 });
