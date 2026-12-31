@@ -15,6 +15,7 @@ body {
 main { padding: 20px 16px calc(env(safe-area-inset-bottom) + 24px); }
 
 .view { display: none; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+body[data-view="gate"] .view[data-for="gate"],
 body[data-view="wait"] .view[data-for="wait"],
 body[data-view="prelude"] .view[data-for="prelude"],
 body[data-view="pray"] .view[data-for="pray"],
@@ -185,3 +186,6 @@ body.tap-next #busy { display: none; }
 .card-face .meaning { font-size: 13px; letter-spacing: .15em; color: #8a6a3a; }
 
 .cand .nick { display: block; font-style: normal; font-weight: 700; font-size: 14px; color: #f2c230; margin-top: 2px; word-break: break-all; }
+
+.view[data-for="gate"] .sub { line-height: 1.8; }
+#gateBtn:disabled { opacity: .5; }

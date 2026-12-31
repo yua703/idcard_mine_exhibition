@@ -18,16 +18,17 @@ let lastKey = "";
 const link = openLink(room, "phone", onMessage);
 const act = (a, extra = {}) => link.send({ type: "act", a, ...extra });
 
-// 連上電視：一直打招呼，直到收到狀態。
+// 連上電視：一直打招呼，直到收到狀態。（要先通過入場確認，才會跟電視打招呼）
+let gateOk = false;
 function hello() {
-  link.send({ type: "hello" });
+  if (gateOk) link.send({ type: "hello" });
 }
-hello();
 setInterval(() => {
-  if (Date.now() - lastState > 4000) hello();
+  if (gateOk && Date.now() - lastState > 4000) hello();
   if (S && Date.now() - lastState > 15000) setView("gone");
 }, 1500);
 if (!room) setView("gone");
+else setView("gate");
 
 function onMessage(msg) {
   if (msg.type !== "state" || msg.s.room !== room) return;
@@ -45,6 +46,7 @@ function setView(v) {
 }
 
 function render() {
+  if (!gateOk) return;
   let v = VIEW[S.phase] ?? "wait";
   if (v === "memory" && S.memStage !== "choose") v = "wait";
   if (v === "confirm" && S.askStage !== "choose") v = "wait"; // 回答先出現在電視上，問完才滑到手機
@@ -127,15 +129,7 @@ document.querySelector('.view[data-for="prelude"]').addEventListener("click", (e
 // ───────── 閉眼默念：觀眾按「閉上雙眼」，之後由工作人員在電視那邊按 Z 開始 ─────────
 let motionOk = false;
 $("prayBtn").addEventListener("click", async () => {
-  // iPhone 要按一下按鈕，才能使用動作感測（洗牌、擲筊都要用）
-  try {
-    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
-      motionOk = (await DeviceMotionEvent.requestPermission()) === "granted";
-      if (typeof DeviceOrientationEvent?.requestPermission === "function") await DeviceOrientationEvent.requestPermission();
-    } else motionOk = true;
-  } catch {
-    motionOk = false;
-  }
+  // 搖晃感應的權限已經在一進來的入場確認拿好了，這裡不會再跳任何視窗
   clearTimeout(pre.timer);
   pre.praying = true;
   act("pray");
@@ -443,3 +437,54 @@ function buildResult() {
     a.click();
   };
 }
+
+// ───────── 入場確認：一掃進來就先把「搖晃感應」的權限確認好，之後體驗中不會再被打斷 ─────────
+// iPhone：一定要觀眾按一下按鈕，才能跳出「允許取用動作與方向」的視窗（網頁不能自己跳）。
+// 安卓：不用問權限，按了開始就直接確認手機收得到感應。
+let lastMotion = 0;
+addEventListener("devicemotion", () => (lastMotion = Date.now()));
+const inApp = /Line\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|Threads/i.test(navigator.userAgent);
+const skipCheck = /[?&](local|nosensor)\b/.test(location.search); // 電腦測試用
+function passGate() {
+  gateOk = true;
+  setView("wait");
+  hello();
+}
+function gateMsg(title, sub, canRetry) {
+  $("gateTitle").textContent = title;
+  $("gateSub").innerHTML = sub;
+  $("gateBtn").hidden = !canRetry;
+  $("gateBtn").disabled = false;
+}
+if (room && inApp) {
+  gateMsg("請用手機的瀏覽器打開", "你現在是在 LINE／IG 裡面開的，<br>這裡感應不到手機的搖晃。<br><br>請點右上角「⋯」，選「用 Safari／Chrome 開啟」，<br>或用手機相機重新掃 QR code。", false);
+}
+$("gateBtn").addEventListener("click", async () => {
+  $("gateBtn").disabled = true;
+  if (skipCheck) return passGate();
+  let r = "unsupported";
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      r = await DeviceMotionEvent.requestPermission();
+      if (typeof DeviceOrientationEvent?.requestPermission === "function") await DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch {
+    r = "denied";
+  }
+  if (r === "denied") {
+    return gateMsg(
+      "需要允許「動作與方向」",
+      "剛剛的視窗被按了「不允許」。<br>iPhone 會記住這個選擇，<br>請把 Safari 完全關掉（從下往上滑、把它滑掉），<br>再重新掃一次 QR code，這次按「允許」。",
+      true
+    );
+  }
+  // 有權限的手機，就算放著不動也會一直收到感應：等一下確認真的收得到
+  const t0 = Date.now();
+  while (Date.now() - t0 < 1500 && Date.now() - lastMotion > 500) await new Promise((res) => setTimeout(res, 100));
+  if (Date.now() - lastMotion <= 500) {
+    motionOk = true;
+    navigator.vibrate?.(30);
+    return passGate();
+  }
+  gateMsg("這支手機感應不到搖晃", "請確認是用 Safari 或 Chrome 打開的，<br>或換一支手機再掃一次 QR code。", true);
+});
